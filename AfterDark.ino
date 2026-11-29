@@ -50,6 +50,7 @@ uint8_t winX[Constants::MaxWindows], winY[Constants::MaxWindows];
 WindowState winState[Constants::MaxWindows];
 uint8_t nwin;
 uint8_t starX[Constants::StarCount], starY[Constants::StarCount];
+uint8_t cloudX[2];
 Target tg[Constants::MaxTargets];
 Particle parts[Constants::MaxParticles];
 Point holes[Constants::MaxBulletHoles]; // bullet holes in building walls, zoom units (Arduboy2's Point)
@@ -144,7 +145,7 @@ void genCity() {
 		b.x = x;
 		b.w = rnd(8, 20);
 		b.top = rnd(14, 30);
-		x += b.w + rnd(1, 3); // always at least a pixel of sky between them
+		x += b.w + rnd(0, 3);
 	}
 
 	// front buildings with windows
@@ -170,26 +171,28 @@ void genCity() {
 		x += b.w + rnd(1, 6);
 	}
 
-	// lift any distant building that would barely peep over the ones in front of it
-	for (uint8_t i = 0; i < nback; i++) {
-		Building& bk = back[i];
-		for (uint8_t j = 0; j < nb; j++)
-			if (bk.x < blds[j].x + blds[j].w && blds[j].x < bk.x + bk.w && bk.top > blds[j].top - Constants::SkylineClearance)
-				bk.top = blds[j].top - Constants::SkylineClearance;
-	}
-
-	// stars only in open sky
+	// stars only in open sky, and not right next to the moon
 	for (uint8_t i = 0; i < Constants::StarCount; i++) {
-		uint8_t sx = rnd(0, 128), top = Constants::StreetY;
-		for (uint8_t j = 0; j < nb; j++)
-			if (sx + 1 >= blds[j].x && sx <= blds[j].x + blds[j].w && blds[j].top - 9 < top)
-				top = blds[j].top - 9;
-		for (uint8_t j = 0; j < nback; j++)
-			if (sx + 1 >= back[j].x && sx <= back[j].x + back[j].w && back[j].top < top)
-				top = back[j].top;
+		uint8_t sx, sy;
+		int8_t dx, dy;
+		do {
+			uint8_t top = Constants::StreetY;
+			sx = rnd(0, 128);
+			for (uint8_t j = 0; j < nb; j++)
+				if (sx + 1 >= blds[j].x && sx <= blds[j].x + blds[j].w && blds[j].top - 9 < top)
+					top = blds[j].top - 9;
+			for (uint8_t j = 0; j < nback; j++)
+				if (sx + 1 >= back[j].x && sx <= back[j].x + back[j].w && back[j].top < top)
+					top = back[j].top;
+			sy = rnd(0, max(2, min(40, top - 2)));
+			dx = sx - Constants::MoonX;
+			dy = sy - Constants::MoonY;
+		} while (dx * dx + dy * dy < Constants::MoonStarGap * Constants::MoonStarGap);
 		starX[i] = sx;
-		starY[i] = rnd(0, max(2, min(40, top - 2)));
+		starY[i] = sy;
 	}
+	cloudX[0] = rnd(0, 200);
+	cloudX[1] = rnd(0, 200);
 }
 
 void startLevel() {
@@ -215,7 +218,7 @@ void startLevel() {
 	aimX = 64 * Constants::ScopeZoom;
 	aimY = 30 * Constants::ScopeZoom;
 	scoped = false;
-	ampQ = 40;
+	ampQ = Constants::SwayStartQ;
 	breath = Constants::BreathFrames;
 	showMsg(F("GET READY"), 70);
 	gs = GameState::Playing;
@@ -293,6 +296,7 @@ void spawn() {
 
 void enemyFires(Target& t) {
 	t.kind = TargetKind::None;
+	flashT = 3; // the screen inverts for every enemy shot, hit or miss
 	// some shots miss anyway, and firing blind - each dark lamp - makes it likelier.
 	// A miss flies past as a tracer and cracks the screen (see drawMiss()).
 	if (rnd(100) < Constants::EnemyMissPercent + darkness() * Constants::EnemyMissPerDarkLamp) {
@@ -307,7 +311,6 @@ void enemyFires(Target& t) {
 	if (hearts)
 		hearts--;
 	shakeT = 20;
-	flashT = 3;
 	snd(Hz(90), 20);
 	showMsg(F("YOU ARE HIT!"), 60);
 }
@@ -369,7 +372,7 @@ uint8_t hitTest(const Target& t, int16_t zx, int16_t zy) {
 		int16_t lx = zx - (t.x4 >> 2) * Constants::ScopeZoom, ly = zy - t.y * Constants::ScopeZoom + 1; // art row (drawn 1px high)
 		if (lx < 0 || lx >= Constants::RoofSniperWidth * Constants::ScopeZoom || ly < 0)
 			return 0;
-		if (!maskBit(Images::PEOPLE_ROOF_MASK, 26, 16, t.faceR, lx + 1, ly + 1))
+		if (!maskBit(Images::PeopleRoof_Mask, 26, 16, t.faceR, lx + 1, ly + 1))
 			return 0;
 		uint8_t hx = t.faceR ? Constants::RoofSniperWidth * Constants::ScopeZoom - 1 - lx : lx;
 		return (ly < 4 && hx >= 9 && hx <= 15) ? 2 : 1; // head is above the rifle
@@ -379,8 +382,8 @@ uint8_t hitTest(const Target& t, int16_t zx, int16_t zy) {
 	if (lx < 0 || lx >= Constants::TargetHitWidth || ly < 0 || ly >= Constants::TargetHitHeight)
 		return 0;
 	bool solid = t.win != 255
-	                 ? maskBit(Images::HIT_WINDOW, 13, 16, winFrame(t), lx, ly)
-	                 : maskBit(Images::PEOPLE_STREET_MASK, 15, 24, streetFrame(t), lx + 1, ly + 1); // street mask includes the outline
+	                 ? maskBit(Images::HitWindow, 13, 16, winFrame(t), lx, ly)
+	                 : maskBit(Images::PeopleStreet_Mask, 15, 24, streetFrame(t), lx + 1, ly + 1); // street mask includes the outline
 	if (!solid)
 		return 0;
 	return ly < (t.crouch && t.state == TargetState::Aiming ? 13 : 7) ? 2 : 1; // kneeling: head is 6 rows lower
@@ -503,7 +506,7 @@ void fire() {
 
 	// recoil
 	aimY = max(0, aimY - 5);
-	ampQ = 80;
+	ampQ = Constants::SwayRecoilQ;
 
 	if (!ammo)
 		reloadT = 100;
@@ -654,7 +657,7 @@ void updatePlay() {
 
 	// scope sway: grows while moving, settles when still
 	if (dx || dy) {
-		if (ampQ < 72)
+		if (ampQ < Constants::SwayMoveQ)
 			ampQ += 2;
 	}
 	else {

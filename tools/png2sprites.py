@@ -12,11 +12,12 @@ PNG conventions
   * Colours:    light opaque pixel -> white, dark opaque pixel -> black,
 				transparent pixel (alpha < 128) -> not drawn.
 
-All arrays are placed in namespace Images, e.g. Images::LAMP_BIG.
+All arrays are placed in namespace Images, named in PascalCase from the file
+name, e.g. lamp_big_20x48.png -> Images::LampBig.
 
 Output per PNG, e.g. lamp_big_20x48.png:
-  LAMP_BIG       width, height, then image frames      (Sprites format)
-  LAMP_BIG_MASK  one mask frame per image frame        (only if the PNG has
+  LampBig        width, height, then image frames      (Sprites format)
+  LampBig_Mask   one mask frame per image frame        (only if the PNG has
 														transparency)
 Images with a mask are drawn with Sprites::drawExternalMask(); fully opaque
 images with Sprites::drawOverwrite().
@@ -24,15 +25,15 @@ images with Sprites::drawOverwrite().
 Animated sheets (more than one row of frames) where only part of each frame
 changes from row to row, and the outline (mask) never does, are split to save
 space, e.g. car_big_44x24.png in a 2 x 4 grid:
-  CAR_BIG, CAR_BIG_MASK            the first row only (frames 0, 1)
-  CAR_BIG_ANIM, CAR_BIG_ANIM_MASK  just the part that changes, every frame (0..7)
-  CAR_BIG_ANIM_X, CAR_BIG_ANIM_Y   where that part sits in the frame
-Draw frame f as frame f % columns of CAR_BIG, then frame f of CAR_BIG_ANIM on
-top at (x + CAR_BIG_ANIM_X, y + CAR_BIG_ANIM_Y).
+  CarBig, CarBig_Mask           the first row only (frames 0, 1)
+  CarBigAnim, CarBigAnim_Mask   just the part that changes, every frame (0..7)
+  CarBigAnimX, CarBigAnimY      where that part sits in the frame
+Draw frame f as frame f % columns of CarBig, then frame f of CarBigAnim on
+top at (x + CarBigAnimX, y + CarBigAnimY).
 
 Files named hit_*.png are hit-test shapes, not graphics: only their opaque
 pixels are kept, as a mask-format array (no header), e.g. hit_window_13x16.png
--> HIT_WINDOW.
+-> HitWindow.
 """
 import os
 import re
@@ -72,7 +73,8 @@ def convert(path, fname):
 	if not m:
 		print("skipping %s (name must be <name>_<W>x<H>.png)" % fname)
 		return "", 0
-	name, w, h = m.group(1).upper(), int(m.group(2)), int(m.group(3))
+	name = "".join(part.capitalize() for part in m.group(1).split("_"))  # car_big -> CarBig
+	w, h = int(m.group(2)), int(m.group(3))
 	im = Image.open(path).convert("RGBA")
 	if im.width % w or im.height < h or (im.height > h and im.height % h):
 		sys.exit("%s: image is %dx%d, not a grid of %dx%d frames" % (fname, im.width, im.height, w, h))
@@ -97,7 +99,7 @@ def convert(path, fname):
 		solids.append(solid)
 
 	desc = "%s: %d frame(s) of %dx%d" % (fname, frames, w, ph)
-	if name.startswith("HIT_"):
+	if fname.startswith("hit_"):
 		msk = sum((pack(s, w, ph) for s in solids), [])
 		return array(name, msk, desc + " (hit-test shape only)"), len(msk)
 
@@ -123,16 +125,16 @@ def convert(path, fname):
 		text = array(nm, [cw, ch] + img, comment)
 		size = len(img) + 2
 		if transparent:
-			text += array(nm + "_MASK", msk, "mask for " + nm)
+			text += array(nm + "_Mask", msk, "mask for " + nm)
 			size += len(msk)
 		return text, size
 
 	if not anim:
 		return sheet(name, range(frames), (0, 0, w, ph), desc)
 	ax0, ay0, aw, ah = anim
-	text, size = sheet(name, range(cols), (0, 0, w, ph), desc + ": the first row (frames 0..%d); the rest is %s_ANIM" % (cols - 1, name))
-	t2, s2 = sheet(name + "_ANIM", range(frames), anim, "%s: the part that changes, %dx%d at (%d, %d), all %d frames" % (fname, aw, ah, ax0, ay0, frames))
-	text += t2 + "\tconstexpr uint8_t %s_ANIM_X = %d, %s_ANIM_Y = %d;\n\n" % (name, ax0, name, ay0)
+	text, size = sheet(name, range(cols), (0, 0, w, ph), desc + ": the first row (frames 0..%d); the rest is %sAnim" % (cols - 1, name))
+	t2, s2 = sheet(name + "Anim", range(frames), anim, "%s: the part that changes, %dx%d at (%d, %d), all %d frames" % (fname, aw, ah, ax0, ay0, frames))
+	text += t2 + "\tconstexpr uint8_t %sAnimX = %d, %sAnimY = %d;\n\n" % (name, ax0, name, ay0)
 	return text, size + s2
 
 

@@ -44,7 +44,7 @@ enum class FillOperation : uint8_t {
 	Darken,  // AND: only removes lit pixels
 };
 
-// Window states, which are also the empty-window frames of Images::WINDOW_BIG / Images::WINDOW_SMALL
+// Window states, which are also the empty-window frames of Images::WindowBig / Images::WindowSmall
 enum class WindowState : uint8_t {
 	Dark,
 	Lit,
@@ -69,11 +69,11 @@ namespace Constants {
 	constexpr uint8_t MaxWindows = 48;
 	constexpr uint8_t MaxBuildings = 8;
 	constexpr uint8_t MaxSkylineBuildings = 10; // distant, dimmed skyline
-	constexpr uint8_t SkylineCornerSize = 3;    // dithered moonlight triangle in each distant building's top right corner, world pixels
-	constexpr uint8_t SkylineClearance = 5;     // a distant building shows at least this far above the front buildings it overlaps
 	constexpr uint8_t MaxParticles = 14;
 	constexpr uint8_t MaxBulletHoles = 8;
 	constexpr uint8_t StarCount = 18;
+	constexpr uint8_t MoonX = 112, MoonY = 7; // centre of the moon, world pixels (it is about 13 across)
+	constexpr uint8_t MoonStarGap = 10;       // stars stay at least this far from the moon's centre: its radius plus ~3
 	constexpr uint8_t StreetLampCount = 3;
 
 	// Gameplay
@@ -92,7 +92,10 @@ namespace Constants {
 	constexpr uint8_t BreathFrames = 150;        // how long you can hold your breath in the scope (2.5 s)
 	constexpr uint8_t BreathTapFrames = 10;      // A held longer than this holds your breath; a quicker tap leaves the scope
 	constexpr uint8_t SwayRestQ = 10;            // sway when settled (ampQ; >> 3 gives the swing in pixels)
-	constexpr uint8_t SwayGaspQ = 64;            // sway after running out of breath
+	constexpr uint8_t SwayGaspQ = 48;            // sway after running out of breath (was 64)
+	constexpr uint8_t SwayMoveQ = 54;            // most sway moving the aim builds up (was 72)
+	constexpr uint8_t SwayRecoilQ = 60;          // sway right after firing (was 80)
+	constexpr uint8_t SwayStartQ = 30;           // sway at the start of an area (was 40)
 	constexpr uint8_t AimFrictionPercent = 40;   // gliding over a person runs at this % of the speed...
 	constexpr uint8_t AimFrictionMinSpeed = 4;   // ...but at least this (1/8 zoom units per frame), so you can still move off them
 	constexpr uint8_t HostileAimFrames = 75;     // frames a hostile aims before firing

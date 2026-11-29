@@ -15,7 +15,7 @@ void splashScreen() {
 
     }
 
-    Sprites::drawOverwrite(32, 16, Images::PPOT, 0);
+    Sprites::drawOverwrite(32, 16, Images::Ppot, 0);
 
     uint8_t p = 0x11; // Default pixel position 0 is hidden in the image
 

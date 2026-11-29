@@ -71,7 +71,7 @@ int8_t bulletHoleFrame(uint16_t start) {
 void drawBulletHole(int16_t x, int16_t y, uint16_t start) {
 	int8_t f = bulletHoleFrame(start);
 	if (f >= 0)
-		Sprites::drawSelfMasked(x, y, Images::BULLET_HOLE, f);
+		Sprites::drawSelfMasked(x, y, Images::BulletHole, f);
 }
 
 // The bullet sound: a falling crack, one tone per animation frame as it arrives
@@ -89,7 +89,7 @@ void drawTitle() {
 	zoom = 1;
 	offX = offY = 0;
 	// the name alone, on black
-	Sprites::drawOverwrite(Constants::TitleBannerX, Constants::TitleBannerY, Images::TITLE_BANNER, 0); // opaque: no mask needed
+	Sprites::drawOverwrite(Constants::TitleBannerX, Constants::TitleBannerY, Images::TitleBanner, 0); // opaque: no mask needed
 
 	// intro: the scope sweeps across the name, then pulls back to reveal it all
 	if (stateT < Constants::TitleIntroFrames) {
@@ -121,7 +121,7 @@ void drawTitle() {
 	}
 	}
 
-	Sprites::drawOverwrite(0, 57, Images::HUD_SPEAKER, arduboy.audio.enabled() ? 0 : 1); // waves / muted
+	Sprites::drawOverwrite(0, 57, Images::HudSpeaker, arduboy.audio.enabled() ? 0 : 1); // waves / muted
 
 	// two shots hit the screen once the name is revealed: top left, then bottom right
 	drawBulletHole(-6, -6, Constants::TitleHole1Frame); // hanging off the corner

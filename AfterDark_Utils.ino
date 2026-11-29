@@ -54,7 +54,7 @@ void showMsg(const __FlashStringHelper* m, uint8_t frames) {
 	msgT = frames;
 }
 
-// Frame indices into Images::PEOPLE_STREET and the person frames of WINDOW_* (see images/)
+// Frame indices into Images::PeopleStreet and the person frames of WINDOW_* (see images/)
 uint8_t streetFrame(const Target& t) {
 	uint8_t walk = (t.state == TargetState::Active && ((t.x4 >> 3) & 1)) ? 1 : 0;
 	switch (t.kind) {

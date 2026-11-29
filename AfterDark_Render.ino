@@ -87,12 +87,12 @@ void wFill(int16_t wx, int16_t wy, int16_t ww, int16_t wh, FillPattern pat, Fill
 // centred on (x, y), in white, or in black over a lit window
 void drawGlint(int16_t x, int16_t y, uint8_t c) {
 	if (c == WHITE)
-		Sprites::drawSelfMasked(x - 4, y - 3, Images::GLINT, 0);
+		Sprites::drawSelfMasked(x - 4, y - 3, Images::Glint, 0);
 	else
-		Sprites::drawErase(x - 4, y - 3, Images::GLINT, 0);
+		Sprites::drawErase(x - 4, y - 3, Images::Glint, 0);
 }
 
-// Which frame of Images::WINDOW_BIG / Images::WINDOW_SMALL to show for window i; occ gets its occupant
+// Which frame of Images::WindowBig / Images::WindowSmall to show for window i; occ gets its occupant
 uint8_t windowFrame(uint8_t i, const Target** occ) {
 	uint8_t st = static_cast<uint8_t>(winState[i]); // empty-window frame
 	*occ = 0;
@@ -134,16 +134,16 @@ void drawTarget(const Target& t) {
 		if (t.state == TargetState::Aiming) {
 			// rifle raised, facing the way he was walking: 0/1 standing left/right, 2/3 kneeling
 			uint8_t af = (t.crouch ? 2 : 0) + (t.dir > 0 ? 1 : 0);
-			Sprites::drawExternalMask(x - 3, y, Images::PEOPLE_SMALL_AIM, Images::PEOPLE_SMALL_AIM_MASK, af, af);
+			Sprites::drawExternalMask(x - 3, y, Images::PeopleSmallAim, Images::PeopleSmallAim_Mask, af, af);
 		}
 		else {
-			Sprites::drawExternalMask(x, y, Images::PEOPLE_SMALL_STREET, Images::PEOPLE_SMALL_STREET_MASK, walk, walk); // 0 stand, 1 walk
+			Sprites::drawExternalMask(x, y, Images::PeopleSmallStreet, Images::PeopleSmallStreet_Mask, walk, walk); // 0 stand, 1 walk
 		}
 	}
 	else {
 		int16_t x = TX(wx) - 5, y = TY(t.y) + sink;
 		uint8_t f = streetFrame(t);
-		Sprites::drawExternalMask(x - 1, y - 1, Images::PEOPLE_STREET, Images::PEOPLE_STREET_MASK, f, f);
+		Sprites::drawExternalMask(x - 1, y - 1, Images::PeopleStreet, Images::PeopleStreet_Mask, f, f);
 		if (t.headless)
 			drawHeadGone(x + 2, y - 1, 9, 8, false, t.t); // sheet columns 3..11, rows 0..7: leaves the neck
 		if (t.state == TargetState::Aiming && (t.t & 8))
@@ -164,12 +164,12 @@ void drawCar() {
 	// sheets have a 1px outline border; the car is drawn one more pixel up (-2, not -1)
 	int16_t x = TX(wx) - 1, y = TY(Constants::StreetY - Constants::CarHeight) - 2;
 	if (big) {
-		Sprites::drawExternalMask(x, y, Images::CAR_BIG, Images::CAR_BIG_MASK, right, right);
-		Sprites::drawExternalMask(x + Images::CAR_BIG_ANIM_X, y + Images::CAR_BIG_ANIM_Y, Images::CAR_BIG_ANIM, Images::CAR_BIG_ANIM_MASK, f, f);
+		Sprites::drawExternalMask(x, y, Images::CarBig, Images::CarBig_Mask, right, right);
+		Sprites::drawExternalMask(x + Images::CarBigAnimX, y + Images::CarBigAnimY, Images::CarBigAnim, Images::CarBigAnim_Mask, f, f);
 	}
 	else {
-		Sprites::drawExternalMask(x, y, Images::CAR_SMALL, Images::CAR_SMALL_MASK, right, right);
-		Sprites::drawExternalMask(x + Images::CAR_SMALL_ANIM_X, y + Images::CAR_SMALL_ANIM_Y, Images::CAR_SMALL_ANIM, Images::CAR_SMALL_ANIM_MASK, f, f);
+		Sprites::drawExternalMask(x, y, Images::CarSmall, Images::CarSmall_Mask, right, right);
+		Sprites::drawExternalMask(x + Images::CarSmallAnimX, y + Images::CarSmallAnimY, Images::CarSmallAnim, Images::CarSmallAnim_Mask, f, f);
 	}
 }
 
@@ -201,7 +201,7 @@ void drawMiss() {
 		return; // flickering out
 	e -= Constants::MissTracerFrames;
 	patFill(missX - 3, missY - 3, 6, 6, FillPattern::SolidBlack); // the hole itself
-	Sprites::drawSelfMasked(missX - 15, missY - 15, Images::BULLET_HOLE, e < 2 ? e : 2);
+	Sprites::drawSelfMasked(missX - 15, missY - 15, Images::BulletHole, e < 2 ? e : 2);
 }
 
 // Prone sniper: frame 0 faces left, 1 faces right
@@ -216,11 +216,24 @@ void drawRoofSniper(const Target& t) {
 	// black strip above the roof ledge rather than cutting into the ledge line
 	int16_t x = TX(t.x4 >> 2) - 1, y = TY(t.y) - 2;
 	bool big = zoom > 1;
-	Sprites::drawExternalMask(x, y, big ? Images::PEOPLE_ROOF : Images::PEOPLE_SMALL_ROOF, big ? Images::PEOPLE_ROOF_MASK : Images::PEOPLE_SMALL_ROOF_MASK, f, f);
+	Sprites::drawExternalMask(x, y, big ? Images::PeopleRoof : Images::PeopleSmallRoof, big ? Images::PeopleRoof_Mask : Images::PeopleSmallRoof_Mask, f, f);
 	if (big && t.headless)
 		drawHeadGone(x + (f ? 9 : 12), y, 5, 4, false, t.t); // sheet columns 12..16 (mirrored facing right), rows 0..3
 	if (big && aiming)
 		drawGlint(t.faceR ? x + 24 : x + 1, y + 4, WHITE); // muzzle
+}
+
+void drawCloud(int16_t cx, int16_t cy) {
+	// dim whatever is behind (moon, stars), then add a faint texture
+	for (uint8_t pass = 0; pass < 2; pass++) {
+		FillPattern pat = pass ? FillPattern::Dither12Percent : FillPattern::Dither50Percent;
+		FillOperation op = pass ? FillOperation::Lighten : FillOperation::Darken;
+		wFill(cx + 7, cy, 6, 1, pat, op);
+		wFill(cx + 3, cy + 1, 14, 1, pat, op);
+		wFill(cx, cy + 2, 22, 1, pat, op);
+		wFill(cx + 2, cy + 3, 17, 1, pat, op);
+		wFill(cx + 8, cy + 4, 8, 1, pat, op);
+	}
 }
 
 // Dithered disc, OR'd on (soft glow)
@@ -261,7 +274,7 @@ void drawLamp(uint8_t lx, bool on) {
 
 	// the lamp itself (frame 0 lit, 1 shot out; mask carries the black outline)
 	uint8_t f = on ? 0 : 1;
-	Sprites::drawExternalMask(x0 - 1, y0 - 1, big ? Images::LAMP_BIG : Images::LAMP_SMALL, big ? Images::LAMP_BIG_MASK : Images::LAMP_SMALL_MASK, f, f);
+	Sprites::drawExternalMask(x0 - 1, y0 - 1, big ? Images::LampBig : Images::LampSmall, big ? Images::LampBig_Mask : Images::LampSmall_Mask, f, f);
 }
 
 // One side of a building: frame 0 is the roof corner, frame 1 an 8-row piece of
@@ -277,7 +290,7 @@ void drawBuildingSide(int16_t x, int16_t y, const uint8_t* img, const uint8_t* m
 		Sprites::drawExternalMask(x, y, img, msk, 1, 1);
 }
 
-// Night sky: stars and moon
+// Night sky: stars, moon and drifting clouds
 void drawSky() {
 	uint16_t fc = arduboy.frameCount;
 	uint8_t half = zoom / 2;
@@ -296,31 +309,29 @@ void drawSky() {
 		}
 	}
 
+	// drifting clouds: drawn before the moon, so they always pass behind it
+	for (uint8_t c = 0; c < 2; c++) {
+		int16_t cx = (int16_t)((cloudX[c] + (fc >> 5) * (c + 1)) % 200) - 40;
+		drawCloud(cx, c ? 15 : 5);
+	}
+
 	// moon: gibbous with a shaded limb and craters, centred on world (112, 7).
 	// The small sheet is 13x13 from (106, 1); the big one is 33x33 from (107, 2) at 3x zoom.
 	if (zoom > 1)
-		Sprites::drawExternalMask(TX(107), TY(2), Images::MOON_BIG, Images::MOON_BIG_MASK, 0, 0);
+		Sprites::drawExternalMask(TX(107), TY(2), Images::MoonBig, Images::MoonBig_Mask, 0, 0);
 	else
-		Sprites::drawExternalMask(TX(106), TY(1), Images::MOON_SMALL, Images::MOON_SMALL_MASK, 0, 0);
+		Sprites::drawExternalMask(TX(106), TY(1), Images::MoonSmall, Images::MoonSmall_Mask, 0, 0);
 }
 
 void drawScene() {
 	uint16_t fc = arduboy.frameCount;
 	drawSky();
 
-	// distant skyline: solid black silhouettes with a solid white outline
+	// distant skyline (dim)
 	for (uint8_t i = 0; i < nback; i++) {
 		Building& b = back[i];
-		uint8_t h = Constants::StreetY - b.top;
-		wFill(b.x, b.top, b.w, h, FillPattern::SolidBlack); // hides the moon behind it
-		wFill(b.x, b.top, b.w, 1, FillPattern::SolidWhite);
-		wFill(b.x, b.top, 1, h, FillPattern::SolidWhite);
-		wFill(b.x + b.w - 1, b.top, 1, h, FillPattern::SolidWhite);
-		// moonlight catching the top right corner: a small dithered triangle inside the outline
-		for (uint8_t k = 0; k < Constants::SkylineCornerSize; k++) {
-			uint8_t w = Constants::SkylineCornerSize - k;
-			wFill(b.x + b.w - 1 - w, b.top + 1 + k, w, 1, FillPattern::Dither50Percent);
-		}
+		wFill(b.x, b.top, b.w, Constants::StreetY - b.top, FillPattern::Dither12Percent);
+		wFill(b.x, b.top, b.w, 1, FillPattern::Dither50Percent);
 	}
 
 	// front buildings
@@ -335,27 +346,27 @@ void drawScene() {
 		hlineW(TX(b.x), TY(b.top), b.w * zoom);
 		// ...then the two sides (edge and black surround) from the edge sprites
 		if (zoom > 1) {
-			drawBuildingSide(lx - 1, TY(b.top - 1) - 1, Images::BUILDING_LEFT_BIG, Images::BUILDING_LEFT_BIG_MASK);
-			drawBuildingSide(TX(b.x + b.w) - 6, TY(b.top - 1) - 1, Images::BUILDING_RIGHT_BIG, Images::BUILDING_RIGHT_BIG_MASK);
+			drawBuildingSide(lx - 1, TY(b.top - 1) - 1, Images::BuildingLeftBig, Images::BuildingLeftBig_Mask);
+			drawBuildingSide(TX(b.x + b.w) - 6, TY(b.top - 1) - 1, Images::BuildingRightBig, Images::BuildingRightBig_Mask);
 		}
 		else {
-			drawBuildingSide(TX(b.x - 2), TY(b.top - 2), Images::BUILDING_LEFT_SMALL, Images::BUILDING_LEFT_SMALL_MASK);
-			drawBuildingSide(TX(b.x + b.w - 2), TY(b.top - 2), Images::BUILDING_RIGHT_SMALL, Images::BUILDING_RIGHT_SMALL_MASK);
+			drawBuildingSide(TX(b.x - 2), TY(b.top - 2), Images::BuildingLeftSmall, Images::BuildingLeftSmall_Mask);
+			drawBuildingSide(TX(b.x + b.w - 2), TY(b.top - 2), Images::BuildingRightSmall, Images::BuildingRightSmall_Mask);
 		}
 
 		bool big = zoom > 1;
 		switch (b.w % 3) {
 		case 0: { // antenna with blinking beacon (frame 0 on, 1 off); sheets have a 1px outline border
 			uint8_t ax = b.x + b.w / 2, f = (fc & 32) ? 0 : 1;
-			Sprites::drawExternalMask(TX(ax) - 1 - big, TY(b.top - 8) - 1 + big, big ? Images::ANTENNA_BIG : Images::ANTENNA_SMALL, big ? Images::ANTENNA_BIG_MASK : Images::ANTENNA_SMALL_MASK, f, f);
+			Sprites::drawExternalMask(TX(ax) - 1 - big, TY(b.top - 8) - 1 + big, big ? Images::AntennaBig : Images::AntennaSmall, big ? Images::AntennaBig_Mask : Images::AntennaSmall_Mask, f, f);
 			break;
 		}
 		case 1: // water tower
 			// sheets have a 1px outline border, hence the -1
-			Sprites::drawExternalMask(TX(b.x + 3) - 1, TY(b.top - 9) - 1, big ? Images::WATER_TOWER_BIG : Images::WATER_TOWER_SMALL, big ? Images::WATER_TOWER_BIG_MASK : Images::WATER_TOWER_SMALL_MASK, 0, 0);
+			Sprites::drawExternalMask(TX(b.x + 3) - 1, TY(b.top - 9) - 1, big ? Images::WaterTowerBig : Images::WaterTowerSmall, big ? Images::WaterTowerBig_Mask : Images::WaterTowerSmall_Mask, 0, 0);
 			break;
 		default: // rooftop vent box
-			Sprites::drawExternalMask(TX(b.x + b.w - 8), TY(b.top - 3), big ? Images::VENT_BIG : Images::VENT_SMALL, big ? Images::VENT_BIG_MASK : Images::VENT_SMALL_MASK, 0, 0);
+			Sprites::drawExternalMask(TX(b.x + b.w - 8), TY(b.top - 3), big ? Images::VentBig : Images::VentSmall, big ? Images::VentBig_Mask : Images::VentSmall_Mask, 0, 0);
 			break;
 		}
 	}
@@ -372,7 +383,7 @@ void drawScene() {
 		const Target* occ;
 		uint8_t f = windowFrame(i, &occ);
 		int16_t x = TX(winX[i] - 1), y = TY(winY[i]);
-		Sprites::drawOverwrite(x, y, zoom > 1 ? Images::WINDOW_BIG : Images::WINDOW_SMALL, f);
+		Sprites::drawOverwrite(x, y, zoom > 1 ? Images::WindowBig : Images::WindowSmall, f);
 		if (zoom > 1) {
 			patFill(x + 3, y + 24, 21, 3, FillPattern::SolidWhite);
 			patFill(x + 4, y + 24, 19, 2, FillPattern::SolidBlack);
@@ -498,7 +509,7 @@ void drawScopeOverlay() {
 
 void drawCrosshair() {
 	int16_t x = aimX / Constants::ScopeZoom + shX, y = aimY / Constants::ScopeZoom + shY;
-	Sprites::drawExternalMask(x - 6, y - 6, Images::CROSSHAIR, Images::CROSSHAIR_MASK, 0, 0); // includes a black halo
+	Sprites::drawExternalMask(x - 6, y - 6, Images::Crosshair, Images::Crosshair_Mask, 0, 0); // includes a black halo
 }
 
 uint8_t numDigits(uint16_t n) {
@@ -547,7 +558,7 @@ void drawHUD() {
 	const uint8_t y = Constants::HudTop + 1; // icons occupy rows 59..63; Font3x5 draws one row below its cursor
 
 	for (uint8_t i = 0; i < 3; i++)
-		Sprites::drawOverwrite(i * 6, y, Images::HUD_HEART, i < hearts ? 0 : 1);
+		Sprites::drawOverwrite(i * 6, y, Images::HudHeart, i < hearts ? 0 : 1);
 
 	if (reloadT) {
 		if (reloadT & 8) {
@@ -557,17 +568,17 @@ void drawHUD() {
 	}
 	else {
 		for (uint8_t i = 0; i < Constants::MagazineSize; i++)
-			Sprites::drawOverwrite(20 + i * 3, y, Images::HUD_BULLET, i < ammo ? 0 : 1);
+			Sprites::drawOverwrite(20 + i * 3, y, Images::HudBullet, i < ammo ? 0 : 1);
 	}
 
 	// hostiles remaining
-	Sprites::drawOverwrite(38, y, Images::HUD_TARGET, 0);
+	Sprites::drawOverwrite(38, y, Images::HudTarget, 0);
 	printLeft(killsNeeded - kills, 44, Constants::HudTop);
 
 	// visibility: an eye (closed when the street is dark) and one bar per lit lamp
 	uint8_t lit = litLamps();
-	Sprites::drawOverwrite(57, y, Images::HUD_EYE, lit ? 0 : 1);
-	Sprites::drawOverwrite(68, y, Images::HUD_BARS, lit);
+	Sprites::drawOverwrite(57, y, Images::HudEye, lit ? 0 : 1);
+	Sprites::drawOverwrite(68, y, Images::HudBars, lit);
 
 	printRight(score, 128, Constants::HudTop);
 }
