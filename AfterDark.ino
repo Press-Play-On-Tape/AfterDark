@@ -50,7 +50,6 @@ uint8_t winX[Constants::MaxWindows], winY[Constants::MaxWindows];
 WindowState winState[Constants::MaxWindows];
 uint8_t nwin;
 uint8_t starX[Constants::StarCount], starY[Constants::StarCount];
-uint8_t cloudX[2];
 Target tg[Constants::MaxTargets];
 Particle parts[Constants::MaxParticles];
 Point holes[Constants::MaxBulletHoles]; // bullet holes in building walls, zoom units (Arduboy2's Point)
@@ -145,7 +144,7 @@ void genCity() {
 		b.x = x;
 		b.w = rnd(8, 20);
 		b.top = rnd(14, 30);
-		x += b.w + rnd(0, 3);
+		x += b.w + rnd(1, 3); // always at least a pixel of sky between them
 	}
 
 	// front buildings with windows
@@ -171,6 +170,14 @@ void genCity() {
 		x += b.w + rnd(1, 6);
 	}
 
+	// lift any distant building that would barely peep over the ones in front of it
+	for (uint8_t i = 0; i < nback; i++) {
+		Building& bk = back[i];
+		for (uint8_t j = 0; j < nb; j++)
+			if (bk.x < blds[j].x + blds[j].w && blds[j].x < bk.x + bk.w && bk.top > blds[j].top - Constants::SkylineClearance)
+				bk.top = blds[j].top - Constants::SkylineClearance;
+	}
+
 	// stars only in open sky
 	for (uint8_t i = 0; i < Constants::StarCount; i++) {
 		uint8_t sx = rnd(0, 128), top = Constants::StreetY;
@@ -183,8 +190,6 @@ void genCity() {
 		starX[i] = sx;
 		starY[i] = rnd(0, max(2, min(40, top - 2)));
 	}
-	cloudX[0] = rnd(0, 200);
-	cloudX[1] = rnd(0, 200);
 }
 
 void startLevel() {

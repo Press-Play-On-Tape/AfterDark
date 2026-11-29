@@ -69,6 +69,8 @@ namespace Constants {
 	constexpr uint8_t MaxWindows = 48;
 	constexpr uint8_t MaxBuildings = 8;
 	constexpr uint8_t MaxSkylineBuildings = 10; // distant, dimmed skyline
+	constexpr uint8_t SkylineCornerSize = 3;    // dithered moonlight triangle in each distant building's top right corner, world pixels
+	constexpr uint8_t SkylineClearance = 5;     // a distant building shows at least this far above the front buildings it overlaps
 	constexpr uint8_t MaxParticles = 14;
 	constexpr uint8_t MaxBulletHoles = 8;
 	constexpr uint8_t StarCount = 18;

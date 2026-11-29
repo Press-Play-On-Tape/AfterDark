@@ -223,19 +223,6 @@ void drawRoofSniper(const Target& t) {
 		drawGlint(t.faceR ? x + 24 : x + 1, y + 4, WHITE); // muzzle
 }
 
-void drawCloud(int16_t cx, int16_t cy) {
-	// dim whatever is behind (moon, stars), then add a faint texture
-	for (uint8_t pass = 0; pass < 2; pass++) {
-		FillPattern pat = pass ? FillPattern::Dither12Percent : FillPattern::Dither50Percent;
-		FillOperation op = pass ? FillOperation::Lighten : FillOperation::Darken;
-		wFill(cx + 7, cy, 6, 1, pat, op);
-		wFill(cx + 3, cy + 1, 14, 1, pat, op);
-		wFill(cx, cy + 2, 22, 1, pat, op);
-		wFill(cx + 2, cy + 3, 17, 1, pat, op);
-		wFill(cx + 8, cy + 4, 8, 1, pat, op);
-	}
-}
-
 // Dithered disc, OR'd on (soft glow)
 void glowDisc(int16_t cx, int16_t cy, uint8_t r, FillPattern pat) {
 	for (int8_t dy = -r; dy <= (int8_t)r; dy++) {
@@ -290,7 +277,7 @@ void drawBuildingSide(int16_t x, int16_t y, const uint8_t* img, const uint8_t* m
 		Sprites::drawExternalMask(x, y, img, msk, 1, 1);
 }
 
-// Night sky: stars, moon and drifting clouds
+// Night sky: stars and moon
 void drawSky() {
 	uint16_t fc = arduboy.frameCount;
 	uint8_t half = zoom / 2;
@@ -309,12 +296,6 @@ void drawSky() {
 		}
 	}
 
-	// drifting clouds: drawn before the moon, so they always pass behind it
-	for (uint8_t c = 0; c < 2; c++) {
-		int16_t cx = (int16_t)((cloudX[c] + (fc >> 5) * (c + 1)) % 200) - 40;
-		drawCloud(cx, c ? 15 : 5);
-	}
-
 	// moon: gibbous with a shaded limb and craters, centred on world (112, 7).
 	// The small sheet is 13x13 from (106, 1); the big one is 33x33 from (107, 2) at 3x zoom.
 	if (zoom > 1)
@@ -327,11 +308,19 @@ void drawScene() {
 	uint16_t fc = arduboy.frameCount;
 	drawSky();
 
-	// distant skyline (dim)
+	// distant skyline: solid black silhouettes with a solid white outline
 	for (uint8_t i = 0; i < nback; i++) {
 		Building& b = back[i];
-		wFill(b.x, b.top, b.w, Constants::StreetY - b.top, FillPattern::Dither12Percent);
-		wFill(b.x, b.top, b.w, 1, FillPattern::Dither50Percent);
+		uint8_t h = Constants::StreetY - b.top;
+		wFill(b.x, b.top, b.w, h, FillPattern::SolidBlack); // hides the moon behind it
+		wFill(b.x, b.top, b.w, 1, FillPattern::SolidWhite);
+		wFill(b.x, b.top, 1, h, FillPattern::SolidWhite);
+		wFill(b.x + b.w - 1, b.top, 1, h, FillPattern::SolidWhite);
+		// moonlight catching the top right corner: a small dithered triangle inside the outline
+		for (uint8_t k = 0; k < Constants::SkylineCornerSize; k++) {
+			uint8_t w = Constants::SkylineCornerSize - k;
+			wFill(b.x + b.w - 1 - w, b.top + 1 + k, w, 1, FillPattern::Dither50Percent);
+		}
 	}
 
 	// front buildings
