@@ -87,7 +87,8 @@ namespace Constants {
 	constexpr uint8_t MissShotFrames = 96;       // a missed shot: tracer, then the crack it leaves on the screen
 	constexpr uint8_t MissTracerFrames = 6;      // frames the tracer takes to reach you
 	constexpr uint8_t BreathFrames = 150;        // how long you can hold your breath in the scope (2.5 s)
-	constexpr uint8_t BreathTapFrames = 10;      // A held longer than this holds your breath; a quicker tap leaves the scope
+	constexpr uint8_t DoubleTapFrames = 14;      // a second tap of a direction this soon after the first jumps to the next person (unscoped)
+	constexpr uint8_t BreathTapFrames = 10;     // A held longer than this holds your breath; a quicker tap leaves the scope
 	constexpr uint8_t SwayRestQ = 10;            // sway when settled (ampQ; >> 3 gives the swing in pixels)
 	constexpr uint8_t SwayGaspQ = 64;            // sway after running out of breath
 	constexpr uint8_t HostileAimFrames = 75;     // frames a hostile aims before firing

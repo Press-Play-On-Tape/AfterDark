@@ -5,7 +5,7 @@
 // hostiles (helmet, goggles, rifle) from civilians before you take the shot.
 //
 // Controls:
-//   D-pad : move aim
+//   D-pad : move aim (double-tap: jump to the next person that way)
 //   A     : raise / lower scope
 //   B     : fire
 //
@@ -63,6 +63,7 @@ uint8_t ampQ, phase, moveHeld;
 uint8_t aHeld;      // frames A has been held in the scope; 255 = ignore this press (it scoped in, or you gasped)
 uint8_t breath;     // frames of held breath left
 uint8_t accX, accY; // fractional aim movement, 1/8 zoom units
+uint8_t tapBtn, tapFrame; // last direction tapped and when (low byte of frameCount): a quick second tap jumps
 uint8_t ammo, cycleT, reloadT;
 uint8_t hearts, level, kills, killsNeeded;
 uint16_t score, hiscore;
@@ -533,6 +534,42 @@ void updateMiss() {
 	}
 }
 
+// Double-tap jump: move the aim onto the nearest person in direction (dx, dy).
+// Anyone counts, civilians too, so it never gives away who is hostile.
+// Returns false if there is nobody that way.
+bool jumpAim(int8_t dx, int8_t dy) {
+	int16_t bestX = 0, bestY = 0;
+	uint16_t best = 0xFFFF;
+	for (uint8_t i = 0; i < Constants::MaxTargets; i++) {
+		const Target& t = tg[i];
+		if (t.kind == TargetKind::None || t.state == TargetState::Dead)
+			continue;
+		int16_t tx = (t.x4 >> 2) * Constants::ScopeZoom, ty = t.y * Constants::ScopeZoom;
+		if (onRoof(t)) {
+			tx += Constants::RoofSniperWidth * Constants::ScopeZoom / 2;
+			ty += 4;
+		}
+		else
+			ty += 6; // upper body: always above the sill
+		int16_t along = dx ? (tx - aimX) * dx : (ty - aimY) * dy;
+		int16_t across = dx ? abs(ty - aimY) : abs(tx - aimX);
+		if (along <= Constants::ScopeZoom * 2) // not this way (or already on it)
+			continue;
+		uint16_t d = along + across * 2; // prefer people straight ahead
+		if (d < best) {
+			best = d;
+			bestX = tx;
+			bestY = ty;
+		}
+	}
+	if (best == 0xFFFF)
+		return false;
+	aimX = bestX;
+	aimY = bestY;
+	snd(Hz(1100), 2);
+	return true;
+}
+
 void updatePlay() {
 	updateMiss();
 	// A: a tap scopes in; in the scope a tap scopes out, and holding it holds your breath
@@ -617,6 +654,26 @@ void updatePlay() {
 	}
 	else
 		moveHeld = 0;
+
+	// unscoped, a quick double-tap of a direction jumps to the next person that way
+	if (!scoped) {
+		uint8_t b = arduboy.justPressed(LEFT_BUTTON)    ? LEFT_BUTTON
+		            : arduboy.justPressed(RIGHT_BUTTON) ? RIGHT_BUTTON
+		            : arduboy.justPressed(UP_BUTTON)    ? UP_BUTTON
+		            : arduboy.justPressed(DOWN_BUTTON)  ? DOWN_BUTTON
+		                                                : 0;
+		if (b) {
+			if (b == tapBtn && (uint8_t)(arduboy.frameCount - tapFrame) <= Constants::DoubleTapFrames &&
+			    jumpAim(b == LEFT_BUTTON ? -1 : b == RIGHT_BUTTON ? 1 : 0, b == UP_BUTTON ? -1 : b == DOWN_BUTTON ? 1 : 0)) {
+				mx = my = 0;
+				tapBtn = 0; // a third tap starts over
+			}
+			else {
+				tapBtn = b;
+				tapFrame = arduboy.frameCount;
+			}
+		}
+	}
 	aimX = constrain(aimX + mx, 0, 127 * Constants::ScopeZoom + 2);
 	aimY = constrain(aimY + my, 0, Constants::StreetY * Constants::ScopeZoom + 2);
 
