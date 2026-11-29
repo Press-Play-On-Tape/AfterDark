@@ -1,0 +1,64 @@
+# C/C++ formatting for this workspace (used by VS Code: C_Cpp.formatting = clangFormat).
+# Carries over the earlier vcFormat settings - tabs (size 4), braces on the same line,
+# else/catch on a new line, case labels level with switch, namespace contents indented -
+# and adds vertical space: every body goes on its own lines, blank line between definitions.
+Language: Cpp
+BasedOnStyle: LLVM
+
+# Indentation
+UseTab: ForIndentation
+IndentWidth: 4
+TabWidth: 4
+ContinuationIndentWidth: 4
+IndentCaseLabels: false
+IndentCaseBlocks: false
+NamespaceIndentation: All
+IndentPPDirectives: None
+
+# Braces
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: false
+  AfterControlStatement: Never
+  AfterStruct: false
+  AfterClass: false
+  AfterEnum: false
+  AfterUnion: false
+  AfterNamespace: false
+  BeforeElse: true
+  BeforeCatch: true
+  BeforeWhile: false
+  IndentBraces: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+
+# Vertical space: nothing squeezed onto one line
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortLambdasOnASingleLine: None
+AllowShortRecordOnASingleLine: Never
+SeparateDefinitionBlocks: Always       # blank line between functions / structs
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+  AtStartOfBlock: false
+  AtEndOfFile: false
+
+# Spacing (vcFormat defaults)
+PointerAlignment: Left
+ReferenceAlignment: Left
+DerivePointerAlignment: false
+SpaceBeforeParens: ControlStatements
+SpaceBeforeCpp11BracedList: false
+Cpp11BracedListStyle: false            # spaces inside { 1, 2 }
+SpaceAfterCStyleCast: false
+
+# Leave line length and comments alone
+ColumnLimit: 0
+AlignAfterOpenBracket: DontAlign
+AlignTrailingComments: true
+ReflowComments: false
+SortIncludes: Never
