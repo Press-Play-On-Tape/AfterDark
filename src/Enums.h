@@ -90,6 +90,8 @@ namespace Constants {
 	constexpr uint8_t BreathTapFrames = 10;      // A held longer than this holds your breath; a quicker tap leaves the scope
 	constexpr uint8_t SwayRestQ = 10;            // sway when settled (ampQ; >> 3 gives the swing in pixels)
 	constexpr uint8_t SwayGaspQ = 64;            // sway after running out of breath
+	constexpr uint8_t SwayMoveQ = 72;            // most sway gliding the aim can build up, unscoped...
+	constexpr uint8_t SwayMoveScopedQ = 40;      // ...and in the scope (taps never add any)
 	constexpr uint8_t HostileAimFrames = 75;     // frames a hostile aims before firing
 	constexpr uint8_t MagazineSize = 5;
 	constexpr uint8_t TargetHitWidth = 13; // hit box of a person, in scope pixels

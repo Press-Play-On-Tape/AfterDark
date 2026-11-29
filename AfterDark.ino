@@ -620,9 +620,10 @@ void updatePlay() {
 	aimX = constrain(aimX + mx, 0, 127 * Constants::ScopeZoom + 2);
 	aimY = constrain(aimY + my, 0, Constants::StreetY * Constants::ScopeZoom + 2);
 
-	// scope sway: grows while moving, settles when still
-	if (dx || dy) {
-		if (ampQ < 72)
+	// scope sway: grows while gliding, settles otherwise - taps (fine corrections) don't
+	// unsettle the aim, and in the scope it grows less
+	if ((dx || dy) && moveHeld > holdDelay) {
+		if (ampQ < (scoped ? Constants::SwayMoveScopedQ : Constants::SwayMoveQ))
 			ampQ += 2;
 	}
 	else {
