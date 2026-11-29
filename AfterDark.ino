@@ -533,6 +533,26 @@ void updateMiss() {
 	}
 }
 
+// True if (zx, zy), in zoom units, is over anyone alive: a loose box around them, so
+// the aim friction doesn't flicker on and off over gaps in the art. Civilians count
+// too, so it never gives away who is hostile.
+bool overPerson(int16_t zx, int16_t zy) {
+	for (uint8_t i = 0; i < Constants::MaxTargets; i++) {
+		const Target& t = tg[i];
+		if (t.kind == TargetKind::None || t.state == TargetState::Dead)
+			continue;
+		int16_t lx = zx - (t.x4 >> 2) * Constants::ScopeZoom, ly = zy - t.y * Constants::ScopeZoom;
+		uint8_t w = Constants::RoofSniperWidth * Constants::ScopeZoom; // prone on a roof: x4 is the left edge
+		if (!onRoof(t)) {
+			lx += 5; // standing: x4 is the centre (the same box as hitTest())
+			w = Constants::TargetHitWidth;
+		}
+		if (lx >= 0 && lx < w && ly >= 0 && zy < clipZ(t))
+			return true;
+	}
+	return false;
+}
+
 void updatePlay() {
 	updateMiss();
 	// A: a tap scopes in; in the scope a tap scopes out, and holding it holds your breath
@@ -601,6 +621,8 @@ void updatePlay() {
 		}
 		else if (moveHeld >= holdDelay) {
 			uint8_t v = min(vStart + (moveHeld - holdDelay) * vRamp, (int)vMax);
+			if (overPerson(aimX, aimY))
+				v = max(v * Constants::AimFrictionPercent / 100, (int)Constants::AimFrictionMinSpeed); // the aim drags over a person, so it's easy to stop on them
 			if (dx) {
 				accX += v;
 				mx = dx * (accX >> 3);
