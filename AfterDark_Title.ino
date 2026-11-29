@@ -89,7 +89,7 @@ void drawTitle() {
 	zoom = 1;
 	offX = offY = 0;
 	// the name alone, on black
-	Sprites::drawOverwrite(0, Constants::TitleBannerY, Images::TITLE_BANNER, 0); // opaque: no mask needed
+	Sprites::drawOverwrite(Constants::TitleBannerX, Constants::TitleBannerY, Images::TITLE_BANNER, 0); // opaque: no mask needed
 
 	// intro: the scope sweeps across the name, then pulls back to reveal it all
 	if (stateT < Constants::TitleIntroFrames) {

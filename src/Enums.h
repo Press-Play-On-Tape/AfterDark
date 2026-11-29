@@ -77,6 +77,7 @@ namespace Constants {
 	// Gameplay
 	constexpr uint8_t CarWidth = 14; // passing car, world pixels (the big sprite is 3x)
 	constexpr uint8_t CarHeight = 5;
+	constexpr uint8_t CarWheelShift = 3; // the wheels turn one frame every 2^3 = 8 quarter pixels (2 world pixels) driven
 	constexpr uint16_t CarGapMin = 480; // frames between cars: 8..20 seconds
 	constexpr uint16_t CarGapMax = 1200;
 	constexpr uint8_t CarSpeedMin = 2; // car speed, 1/4 px per frame
@@ -90,6 +91,8 @@ namespace Constants {
 	constexpr uint8_t BreathTapFrames = 10;      // A held longer than this holds your breath; a quicker tap leaves the scope
 	constexpr uint8_t SwayRestQ = 10;            // sway when settled (ampQ; >> 3 gives the swing in pixels)
 	constexpr uint8_t SwayGaspQ = 64;            // sway after running out of breath
+	constexpr uint8_t AimFrictionPercent = 40;   // gliding over a person runs at this % of the speed...
+	constexpr uint8_t AimFrictionMinSpeed = 4;   // ...but at least this (1/8 zoom units per frame), so you can still move off them
 	constexpr uint8_t HostileAimFrames = 75;     // frames a hostile aims before firing
 	constexpr uint8_t MagazineSize = 5;
 	constexpr uint8_t TargetHitWidth = 13; // hit box of a person, in scope pixels
@@ -103,6 +106,8 @@ namespace Constants {
 	constexpr uint8_t WindowFramePerson = 3; // + winFrame(): 0 enemy, 1 enemy aiming, 2 man, 3 woman
 	constexpr uint8_t WindowFrameLitPerson = 7;
 	constexpr uint8_t WindowFrameSlumped = 11; // + 1 when lit
+	constexpr uint8_t HeadshotFrames = 16;     // a headless body in a window stays standing this long, then drops below the sill
+	constexpr uint8_t HeadshotPuffFrames = 4;  // first frames of a headshot: a dithered puff where the head was
 
 	constexpr uint8_t RoofTargetBase = 200; // Target.win: window index, 255 = in the street, RoofTargetBase + n = lying on the roof of blds[n]
 	constexpr uint8_t RoofSniperWidth = 8;  // prone sniper: 8 x 3 world pixels, resting on the roof ledge
@@ -113,6 +118,7 @@ namespace Constants {
 	constexpr uint16_t TitleZoomFrames = 40;  // pulling back
 	constexpr uint16_t TitleIntroFrames = TitleScanFrames + TitleZoomFrames;
 	constexpr uint8_t TitleScopeRadius = 19;                                                             // scope size while sweeping (shows both lines of the name)
+	constexpr uint8_t TitleBannerX = 25;                                                                 // banner left: the 78-pixel banner is centred on the screen
 	constexpr uint8_t TitleBannerY = 13;                                                                 // banner top: the 40-row banner is centred on the screen
 	constexpr uint8_t TitleScopeY = TitleBannerY + 19;                                                   // centre line of the banner
 	constexpr uint8_t TitleSweep = 32;                                                                   // how far either side of centre the scope travels

@@ -4,7 +4,10 @@
 	python3 tools/png2sprites.py          (needs Pillow: pip3 install pillow)
 
 PNG conventions
-  * File name:  <name>_<W>x<H>.png  - frames are W x H, laid out left to right.
+  * File name:  <name>_<W>x<H>.png  - frames are W x H, laid out left to right,
+    and in further rows top to bottom if the sheet is more than one frame high
+    (numbered across each row, then down: in a 2-wide sheet the left column is
+    frames 0, 2, 4...).
   * H should be a multiple of 8 (smaller frames are padded with transparency).
   * Colours:    light opaque pixel -> white, dark opaque pixel -> black,
 				transparent pixel (alpha < 128) -> not drawn.
@@ -17,6 +20,15 @@ Output per PNG, e.g. lamp_big_20x48.png:
 														transparency)
 Images with a mask are drawn with Sprites::drawExternalMask(); fully opaque
 images with Sprites::drawOverwrite().
+
+Animated sheets (more than one row of frames) where only part of each frame
+changes from row to row, and the outline (mask) never does, are split to save
+space, e.g. car_big_44x24.png in a 2 x 4 grid:
+  CAR_BIG, CAR_BIG_MASK            the first row only (frames 0, 1)
+  CAR_BIG_ANIM, CAR_BIG_ANIM_MASK  just the part that changes, every frame (0..7)
+  CAR_BIG_ANIM_X, CAR_BIG_ANIM_Y   where that part sits in the frame
+Draw frame f as frame f % columns of CAR_BIG, then frame f of CAR_BIG_ANIM on
+top at (x + CAR_BIG_ANIM_X, y + CAR_BIG_ANIM_Y).
 
 Files named hit_*.png are hit-test shapes, not graphics: only their opaque
 pixels are kept, as a mask-format array (no header), e.g. hit_window_13x16.png
@@ -62,37 +74,66 @@ def convert(path, fname):
 		return "", 0
 	name, w, h = m.group(1).upper(), int(m.group(2)), int(m.group(3))
 	im = Image.open(path).convert("RGBA")
-	if im.width % w or im.height < h:
-		sys.exit("%s: image is %dx%d, not a row of %dx%d frames" % (fname, im.width, im.height, w, h))
-	frames = im.width // w
+	if im.width % w or im.height < h or (im.height > h and im.height % h):
+		sys.exit("%s: image is %dx%d, not a grid of %dx%d frames" % (fname, im.width, im.height, w, h))
+	cols = im.width // w
+	frames = cols * (im.height // h)
 	ph = (h + 7) // 8 * 8                      # padded height
 
-	img, msk, transparent = [], [], False
+	transparent = ph > h
+	whites, solids = [], []
 	for f in range(frames):
 		white = [[False] * w for _ in range(ph)]
 		solid = [[False] * w for _ in range(ph)]
 		for y in range(h):
 			for x in range(w):
-				r, g, b, a = im.getpixel((f * w + x, y))
+				r, g, b, a = im.getpixel((f % cols * w + x, f // cols * h + y))
 				if a < 128:
 					transparent = True
 					continue
 				solid[y][x] = True
 				white[y][x] = (r * 299 + g * 587 + b * 114) / 1000 >= 128
-		if ph > h:
-			transparent = True
-		img += pack(white, w, ph)
-		msk += pack(solid, w, ph)
+		whites.append(white)
+		solids.append(solid)
 
 	desc = "%s: %d frame(s) of %dx%d" % (fname, frames, w, ph)
 	if name.startswith("HIT_"):
+		msk = sum((pack(s, w, ph) for s in solids), [])
 		return array(name, msk, desc + " (hit-test shape only)"), len(msk)
-	text = array(name, [w, ph] + img, desc)
-	size = len(img) + 2
-	if transparent:
-		text += array(name + "_MASK", msk, "mask for " + name)
-		size += len(msk)
-	return text, size
+
+	# animated sheet: find what changes between rows (each frame vs the first row)
+	anim = None
+	if frames > cols and all(solids[f] == solids[f % cols] for f in range(frames)):
+		diff = [(x, y) for f in range(cols, frames) for y in range(ph) for x in range(w)
+				if whites[f][y][x] != whites[f % cols][y][x]]
+		if diff:
+			ax0, ax1 = min(x for x, _ in diff), max(x for x, _ in diff)
+			ay0, ay1 = min(y for _, y in diff), max(y for _, y in diff)
+			aw, ah = ax1 - ax0 + 1, (ay1 - ay0 + 8) // 8 * 8
+			if aw * ah * frames < w * ph * (frames - cols):  # only if it saves space
+				anim = (ax0, ay0, aw, ah)
+
+	def sheet(nm, fr, crop, comment):
+		x0, y0, cw, ch = crop
+		img, msk = [], []
+		for f in fr:
+			grid = lambda g: [[g[y0 + y][x0 + x] if y0 + y < ph else False for x in range(cw)] for y in range(ch)]
+			img += pack(grid(whites[f]), cw, ch)
+			msk += pack(grid(solids[f]), cw, ch)
+		text = array(nm, [cw, ch] + img, comment)
+		size = len(img) + 2
+		if transparent:
+			text += array(nm + "_MASK", msk, "mask for " + nm)
+			size += len(msk)
+		return text, size
+
+	if not anim:
+		return sheet(name, range(frames), (0, 0, w, ph), desc)
+	ax0, ay0, aw, ah = anim
+	text, size = sheet(name, range(cols), (0, 0, w, ph), desc + ": the first row (frames 0..%d); the rest is %s_ANIM" % (cols - 1, name))
+	t2, s2 = sheet(name + "_ANIM", range(frames), anim, "%s: the part that changes, %dx%d at (%d, %d), all %d frames" % (fname, aw, ah, ax0, ay0, frames))
+	text += t2 + "\tconstexpr uint8_t %s_ANIM_X = %d, %s_ANIM_Y = %d;\n\n" % (name, ax0, name, ay0)
+	return text, size + s2
 
 
 def main():

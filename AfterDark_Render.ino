@@ -102,6 +102,8 @@ uint8_t windowFrame(uint8_t i, const Target** occ) {
 			continue;
 		*occ = &t;
 		bool lit = winState[i] == WindowState::Lit;
+		if (t.state == TargetState::Dead && t.headless) // headshot: stands headless a moment, then drops out of sight
+			return t.t < Constants::HeadshotFrames ? (lit ? Constants::WindowFrameLitPerson : Constants::WindowFramePerson) + winFrame(t) : st;
 		if (t.state == TargetState::Dead)
 			return (t.t > 26 && (t.t & 2)) ? st : Constants::WindowFrameSlumped + lit;
 		if (zoom == 1 && t.state == TargetState::Aiming && (t.t & 8))
@@ -109,6 +111,12 @@ uint8_t windowFrame(uint8_t i, const Target** occ) {
 		return (lit ? Constants::WindowFrameLitPerson : Constants::WindowFramePerson) + winFrame(t);
 	}
 	return st;
+}
+
+// Where a headshot victim's head was (screen pixels): a puff at first, then just the
+// background - black, or white in a lit window
+void drawHeadGone(int16_t x, int16_t y, uint8_t w, uint8_t h, bool lit, uint16_t t) {
+	patFill(x, y, w, h, t < Constants::HeadshotPuffFrames ? FillPattern::Dither50Percent : (lit ? FillPattern::SolidWhite : FillPattern::SolidBlack));
 }
 
 // Street-level people (people in windows are part of the window frames)
@@ -136,20 +144,33 @@ void drawTarget(const Target& t) {
 		int16_t x = TX(wx) - 5, y = TY(t.y) + sink;
 		uint8_t f = streetFrame(t);
 		Sprites::drawExternalMask(x - 1, y - 1, Images::PEOPLE_STREET, Images::PEOPLE_STREET_MASK, f, f);
+		if (t.headless)
+			drawHeadGone(x + 2, y - 1, 9, 8, false, t.t); // sheet columns 3..11, rows 0..7: leaves the neck
 		if (t.state == TargetState::Aiming && (t.t & 8))
 			drawGlint(x + 6, y + (t.crouch ? 15 : 9), WHITE);
 	}
 }
 
-// The passing car: frame 0 drives left, 1 drives right
+// The passing car: even frames drive left, odd frames drive right, and each pair is one
+// step of the wheels turning (4 steps), advanced by the distance driven. The sheets
+// store the body once per direction plus a strip with the wheels (see png2sprites.py)
 void drawCar() {
 	if (!carDir)
 		return;
 
-	bool right = carDir > 0, big = zoom > 1;
+	bool big = zoom > 1;
+	uint8_t right = carDir > 0, f = (((right ? carX4 : -carX4) >> Constants::CarWheelShift) & 3) * 2 + right; // frames play in sheet order either way
 	int16_t wx = (carX4 >> 2) - Constants::CarWidth / 2;
 	// sheets have a 1px outline border; the car is drawn one more pixel up (-2, not -1)
-	Sprites::drawExternalMask(TX(wx) - 1, TY(Constants::StreetY - Constants::CarHeight) - 2, big ? Images::CAR_BIG : Images::CAR_SMALL, big ? Images::CAR_BIG_MASK : Images::CAR_SMALL_MASK, right, right);
+	int16_t x = TX(wx) - 1, y = TY(Constants::StreetY - Constants::CarHeight) - 2;
+	if (big) {
+		Sprites::drawExternalMask(x, y, Images::CAR_BIG, Images::CAR_BIG_MASK, right, right);
+		Sprites::drawExternalMask(x + Images::CAR_BIG_ANIM_X, y + Images::CAR_BIG_ANIM_Y, Images::CAR_BIG_ANIM, Images::CAR_BIG_ANIM_MASK, f, f);
+	}
+	else {
+		Sprites::drawExternalMask(x, y, Images::CAR_SMALL, Images::CAR_SMALL_MASK, right, right);
+		Sprites::drawExternalMask(x + Images::CAR_SMALL_ANIM_X, y + Images::CAR_SMALL_ANIM_Y, Images::CAR_SMALL_ANIM, Images::CAR_SMALL_ANIM_MASK, f, f);
+	}
 }
 
 // A missed enemy shot: a tracer streaks from the shooter towards you, then cracks the
@@ -196,6 +217,8 @@ void drawRoofSniper(const Target& t) {
 	int16_t x = TX(t.x4 >> 2) - 1, y = TY(t.y) - 2;
 	bool big = zoom > 1;
 	Sprites::drawExternalMask(x, y, big ? Images::PEOPLE_ROOF : Images::PEOPLE_SMALL_ROOF, big ? Images::PEOPLE_ROOF_MASK : Images::PEOPLE_SMALL_ROOF_MASK, f, f);
+	if (big && t.headless)
+		drawHeadGone(x + (f ? 9 : 12), y, 5, 4, false, t.t); // sheet columns 12..16 (mirrored facing right), rows 0..3
 	if (big && aiming)
 		drawGlint(t.faceR ? x + 24 : x + 1, y + 4, WHITE); // muzzle
 }
@@ -354,12 +377,19 @@ void drawScene() {
 			drawRoofSniper(tg[i]);
 
 	// windows: one pre-drawn frame each (empty / lit / blind / occupied / slumped).
-	// Top-to-bottom order matters: each frame's blank lower rows overlap the wall below.
+	// The big frames stop above the bottom of the frame under the sill, the same in
+	// every frame, so that is drawn here: sides and bottom edge, black inside.
 	for (uint8_t i = 0; i < nwin; i++) {
 		const Target* occ;
 		uint8_t f = windowFrame(i, &occ);
 		int16_t x = TX(winX[i] - 1), y = TY(winY[i]);
 		Sprites::drawOverwrite(x, y, zoom > 1 ? Images::WINDOW_BIG : Images::WINDOW_SMALL, f);
+		if (zoom > 1) {
+			patFill(x + 3, y + 24, 21, 3, FillPattern::SolidWhite);
+			patFill(x + 4, y + 24, 19, 2, FillPattern::SolidBlack);
+		}
+		if (zoom > 1 && occ && occ->state == TargetState::Dead && occ->headless && occ->t < Constants::HeadshotFrames)
+			drawHeadGone(x + 9, y + 3, 9, 7, winState[i] == WindowState::Lit, occ->t); // sheet columns 9..17, rows 3..9: leaves the neck
 		if (zoom > 1 && occ && occ->state == TargetState::Aiming && (occ->t & 8))
 			drawGlint(x + 13, y + 12, winState[i] == WindowState::Lit ? BLACK : WHITE);
 	}
@@ -397,14 +427,20 @@ void drawScene() {
 		patFill(0, gy + 1, 128, Constants::HudTop - gy - 1, FillPattern::SolidBlack);
 	hlineW(gx0, gy, gx1 - gx0);
 
-	// debris / dust
-	for (uint8_t i = 0; i < Constants::MaxParticles; i++) {
-		if (!parts[i].t)
-			continue;
-		int16_t x = ZX(parts[i].x >> 2), y = ZY(parts[i].y >> 2);
-		arduboy.drawPixel(x, y, WHITE);
-		if (zoom > 1 && parts[i].t > 12)
-			arduboy.drawPixel(x + 1, y, WHITE);
+	// debris / dust. In the scope each bit gets a black border, like the sprites, so it
+	// shows against lit windows too: all the borders first, then all the white, so one
+	// particle's border can't cut into another
+	for (uint8_t pass = zoom > 1 ? 0 : 1; pass < 2; pass++) {
+		for (uint8_t i = 0; i < Constants::MaxParticles; i++) {
+			if (!parts[i].t)
+				continue;
+			int16_t x = ZX(parts[i].x >> 2), y = ZY(parts[i].y >> 2);
+			uint8_t w = (zoom > 1 && parts[i].t > 12) ? 2 : 1; // fresh bits are bigger
+			if (pass == 0)
+				patFill(x - 1, y - 1, w + 2, 3, FillPattern::SolidBlack);
+			else
+				patFill(x, y, w, 1, FillPattern::SolidWhite);
+		}
 	}
 }
 
@@ -552,9 +588,11 @@ void drawMsg() {
 		return;
 	uint8_t w = textWidth(msg);
 	int16_t x = 64 - w / 2;
-	patFill(x - 3, 0, w + 6, 10, FillPattern::SolidBlack);
-	rectW(x - 3, 0, w + 6, 10);
-	patFill(x - 1, 8, w + 2, 1, FillPattern::Dither50Percent);
+	// patFill(x - 3, 0, w + 6, 10, FillPattern::SolidBlack);
+	// rectW(x - 3, 0, w + 6, 10);
+	// patFill(x - 1, 8, w + 2, 1, FillPattern::Dither50Percent);
+	patFill(x - 4, 0, w + 8, 10, FillPattern::SolidBlack);
+	rectW(x - 3, 0, w + 6, 9);
 	font3x5.setCursor(x, 1);
 	font3x5.print(msg);
 }

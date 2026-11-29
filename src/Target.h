@@ -15,6 +15,7 @@ class Target {
 		uint8_t win;   // window index; Constants::RoofTargetBase + building on a roof; 255 on the street
 		bool crouch;   // street hostile kneeling to fire
 		bool faceR;    // rooftop sniper faces right
+		bool headless; // killed by a headshot: drawn without a head
 		int8_t dir;    // walking speed in 1/4 px per frame (0 = in window)
 		int16_t x4;    // world x centre, in 1/4 pixels
 		uint8_t y;     // world y top

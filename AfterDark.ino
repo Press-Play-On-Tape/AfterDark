@@ -97,6 +97,7 @@ void drawHUD();
 void drawPlay();
 void drawCar();
 void drawMiss();
+void drawHeadGone(int16_t x, int16_t y, uint8_t w, uint8_t h, bool lit, uint16_t t);
 
 // Splash screen (defined in AfterDark_SplashScreen.ino)
 void splashScreen();
@@ -243,6 +244,7 @@ void spawn() {
 	t.win = 255;
 	t.dir = 0;
 	t.crouch = false;
+	t.headless = false;
 
 	bool placed = false;
 	// now and then a hostile sniper lies on a roof, clear of its antenna / water tower / vent
@@ -379,16 +381,17 @@ uint8_t hitTest(const Target& t, int16_t zx, int16_t zy) {
 	return ly < (t.crouch && t.state == TargetState::Aiming ? 13 : 7) ? 2 : 1; // kneeling: head is 6 rows lower
 }
 
-void burst(int16_t zx, int16_t zy, uint8_t n) {
+// big: a headshot's spray, flung further and faster
+void burst(int16_t zx, int16_t zy, uint8_t n, bool big = false) {
 	for (uint8_t i = 0; i < Constants::MaxParticles && n; i++) {
 		Particle& p = parts[i];
 		if (p.t)
 			continue;
 		p.x = zx * 4;
 		p.y = zy * 4;
-		p.vx = rnd(-7, 8);
-		p.vy = rnd(-11, -2);
-		p.t = rnd(10, 22);
+		p.vx = big ? rnd(-12, 13) : rnd(-7, 8);
+		p.vy = big ? rnd(-16, -3) : rnd(-11, -2);
+		p.t = rnd(10, big ? 30 : 22);
 		n--;
 	}
 }
@@ -449,7 +452,7 @@ void fire() {
 	}
 
 	// the passing car is in front of everyone on the street: it stops the bullet
-	bool hit = carAt(zx / Constants::ScopeZoom, zy / Constants::ScopeZoom);
+	bool hit = carAt(zx / Constants::ScopeZoom, zy / Constants::ScopeZoom), headshot = false;
 	if (hit)
 		snd(Hz(1400), 3); // ricochet
 
@@ -469,6 +472,8 @@ void fire() {
 				score += 50 * level; // the hardest shot in town
 			if (h == 2) {
 				score += 50 * level;
+				t.headless = true; // the head is blown off (see drawHeadGone())
+				headshot = true;
 				showMsg(F("HEADSHOT!"), 45);
 			}
 			else
@@ -487,7 +492,7 @@ void fire() {
 	}
 	bool lamp = !hit && shootLamp(zx, zy);
 	if (!lamp)
-		burst(zx, zy, hit ? 8 : 5);
+		burst(zx, zy, headshot ? Constants::MaxParticles : hit ? 8 : 5, headshot);
 	if (!hit && !lamp)
 		addHole(zx, zy);
 
@@ -531,6 +536,26 @@ void updateMiss() {
 		snd(Hz(1800), 3); // crack
 		shakeT = 8;
 	}
+}
+
+// True if (zx, zy), in zoom units, is over anyone alive: a loose box around them, so
+// the aim friction doesn't flicker on and off over gaps in the art. Civilians count
+// too, so it never gives away who is hostile.
+bool overPerson(int16_t zx, int16_t zy) {
+	for (uint8_t i = 0; i < Constants::MaxTargets; i++) {
+		const Target& t = tg[i];
+		if (t.kind == TargetKind::None || t.state == TargetState::Dead)
+			continue;
+		int16_t lx = zx - (t.x4 >> 2) * Constants::ScopeZoom, ly = zy - t.y * Constants::ScopeZoom;
+		uint8_t w = Constants::RoofSniperWidth * Constants::ScopeZoom; // prone on a roof: x4 is the left edge
+		if (!onRoof(t)) {
+			lx += 5; // standing: x4 is the centre (the same box as hitTest())
+			w = Constants::TargetHitWidth;
+		}
+		if (lx >= 0 && lx < w && ly >= 0 && zy < clipZ(t))
+			return true;
+	}
+	return false;
 }
 
 void updatePlay() {
@@ -601,6 +626,8 @@ void updatePlay() {
 		}
 		else if (moveHeld >= holdDelay) {
 			uint8_t v = min(vStart + (moveHeld - holdDelay) * vRamp, (int)vMax);
+			if (overPerson(aimX, aimY))
+				v = max(v * Constants::AimFrictionPercent / 100, (int)Constants::AimFrictionMinSpeed); // the aim drags over a person, so it's easy to stop on them
 			if (dx) {
 				accX += v;
 				mx = dx * (accX >> 3);
