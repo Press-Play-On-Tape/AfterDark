@@ -4,80 +4,39 @@
 // ---------------------------------------------------------------------------
 // Fill primitives
 // ---------------------------------------------------------------------------
-// Fast patterned rectangle, written straight into the frame buffer a byte
-// (8 vertical pixels) at a time. Patterns are anchored to the screen.
-uint8_t patByte(FillPattern pat, uint8_t x) {
+// patFill() and patByte() are in src/utils/PatFill.h
 
-	switch (pat) {
-	
-		case FillPattern::SolidWhite:						return 0xFF;
-		case FillPattern::Dither50Percent:					return (x & 1) ? 0xAA : 0x55;
-		case FillPattern::Dither25Percent:					return (x & 1) ? 0x22 : 0x88;
-		case FillPattern::Dither12Percent:					return (x & 1) ? 0 : ((x & 2) ? 0x11 : 0x44);
-		default:											return 0;
-	}
+// Byte-wise white lines / rectangle outline (Arduboy2's draw one pixel at a time) ..
 
-}
-
-void patFill(int16_t x, int16_t y, int16_t w, int16_t h, FillPattern pat, FillOperation op) { // default op declared in AfterDark.ino
-	int16_t x1 = x + w, y1 = y + h;
-	if (x < 0)
-		x = 0;
-	if (y < 0)
-		y = 0;
-	if (x1 > WIDTH)
-		x1 = WIDTH;
-	if (y1 > HEIGHT)
-		y1 = HEIGHT;
-	if (x >= x1 || y >= y1)
-		return;
-	uint8_t pv[4]; // every pattern repeats every 4 columns
-	for (uint8_t i = 0; i < 4; i++)
-		pv[i] = patByte(pat, i);
-	uint8_t* buf = arduboy.getBuffer();
-	uint8_t n = x1 - x;
-	for (uint8_t page = y >> 3; page <= (uint8_t)((y1 - 1) >> 3); page++) {
-		uint8_t top = page * 8;
-		uint8_t mask = 0xFF;
-		if (y > top)
-			mask &= 0xFF << (y - top);
-		if (y1 < top + 8)
-			mask &= 0xFF >> (top + 8 - y1);
-		uint8_t* p = buf + page * WIDTH + x;
-		uint8_t ph = x & 3;
-		if (op == FillOperation::Lighten)
-			for (uint8_t i = 0; i < n; i++, p++)
-				*p |= pv[(ph + i) & 3] & mask;
-		else if (op == FillOperation::Darken)
-			for (uint8_t i = 0; i < n; i++, p++)
-				*p &= pv[(ph + i) & 3] | ~mask;
-		else
-			for (uint8_t i = 0; i < n; i++, p++)
-				*p = (*p & ~mask) | (pv[(ph + i) & 3] & mask);
-	}
-}
-
-// Byte-wise white lines / rectangle outline (Arduboy2's draw one pixel at a time)
 inline void hlineW(int16_t x, int16_t y, int16_t w) {
+
 	patFill(x, y, w, 1, FillPattern::SolidWhite);
+
 }
 
 inline void vlineW(int16_t x, int16_t y, int16_t h) {
+
 	patFill(x, y, 1, h, FillPattern::SolidWhite);
+
 }
 
 void rectW(int16_t x, int16_t y, int16_t w, int16_t h) {
-	if (x >= WIDTH || y >= HEIGHT || x + w <= 0 || y + h <= 0)
-		return;
+
+	if (x >= WIDTH || y >= HEIGHT || x + w <= 0 || y + h <= 0) return;
+
 	hlineW(x, y, w);
 	hlineW(x, y + h - 1, w);
 	vlineW(x, y, h);
 	vlineW(x + w - 1, y, h);
+
 }
 
-// patFill in world coordinates using the current zoom
+// patFill in world coordinates using the current zoom ..
+
 void wFill(int16_t wx, int16_t wy, int16_t ww, int16_t wh, FillPattern pat, FillOperation op = FillOperation::Replace) {
+
 	patFill(TX(wx), TY(wy), ww * zoom, wh * zoom, pat, op);
+
 }
 
 // ---------------------------------------------------------------------------
@@ -86,51 +45,72 @@ void wFill(int16_t wx, int16_t wy, int16_t ww, int16_t wh, FillPattern pat, Fill
 // Muzzle glint of a hostile aiming at you: a small star (images/glint_9x8.png)
 // centred on (x, y), in white, or in black over a lit window
 void drawGlint(int16_t x, int16_t y, uint8_t c) {
-	if (c == WHITE)
+
+	if (c == WHITE) {
 		Sprites::drawSelfMasked(x - 4, y - 3, Images::Glint, 0);
-	else
+	}
+	else {
 		Sprites::drawErase(x - 4, y - 3, Images::Glint, 0);
+	}
+
 }
 
 // Which frame of Images::WindowBig / Images::WindowSmall to show for window i; occ gets its occupant
 uint8_t windowFrame(uint8_t i, const Target** occ) {
-	uint8_t st = static_cast<uint8_t>(winState[i]); // empty-window frame
+
+	uint8_t st = static_cast<uint8_t>(windowsState[i]); // empty-window frame
 	*occ = 0;
+
 	for (uint8_t k = 0; k < Constants::MaxTargets; k++) {
-		const Target& t = tg[k];
-		if (t.kind == TargetKind::None || t.win != i)
-			continue;
+
+		const Target& t = targets[k];
+		bool lit = windowsState[i] == WindowState::Lit;
+
+		if (t.kind == TargetKind::None || t.win != i) continue;
+
 		*occ = &t;
-		bool lit = winState[i] == WindowState::Lit;
+
 		if (t.state == TargetState::Dead && t.headless) // headshot: stands headless a moment, then drops out of sight
 			return t.t < Constants::HeadshotFrames ? (lit ? Constants::WindowFrameLitPerson : Constants::WindowFramePerson) + winFrame(t) : st;
+		
 		if (t.state == TargetState::Dead)
 			return (t.t > 26 && (t.t & 2)) ? st : Constants::WindowFrameSlumped + lit;
+		
 		if (zoom == 1 && t.state == TargetState::Aiming && (t.t & 8))
 			return st; // blinking = danger
+		
 		return (lit ? Constants::WindowFrameLitPerson : Constants::WindowFramePerson) + winFrame(t);
+
 	}
+
 	return st;
+
 }
 
 // Where a headshot victim's head was (screen pixels): a puff at first, then just the
 // background - black, or white in a lit window
 void drawHeadGone(int16_t x, int16_t y, uint8_t w, uint8_t h, bool lit, uint16_t t) {
+
 	patFill(x, y, w, h, t < Constants::HeadshotPuffFrames ? FillPattern::Dither50Percent : (lit ? FillPattern::SolidWhite : FillPattern::SolidBlack));
+
 }
 
 // Street-level people (people in windows are part of the window frames)
 void drawTarget(const Target& t) {
-	if (t.state == TargetState::Dead && t.t > 26 && (t.t & 2))
-		return;
+
+	if (t.state == TargetState::Dead && t.t > 26 && (t.t & 2)) return;
+
 	int16_t wx = t.x4 >> 2;
 	int16_t sink = t.state == TargetState::Dead ? t.t / 2 : 0; // slumps into the street (re-covered below)
 	bool walk = t.state == TargetState::Active && ((t.x4 >> 3) & 1);
 
 	if (zoom == 1) {
-		if (t.state == TargetState::Aiming && (t.t & 8))
-			return; // blinking = danger
-		int16_t x = TX(wx - 1) - 1, y = TY(t.y) + sink / Constants::ScopeZoom - 1;
+
+		if (t.state == TargetState::Aiming && (t.t & 8)) return; // blinking = danger
+
+		int16_t x = TX(wx - 1) - 1;
+		int16_t y = TY(t.y) + sink / Constants::ScopeZoom - 1;
+
 		if (t.state == TargetState::Aiming) {
 			// rifle raised, facing the way he was walking: 0/1 standing left/right, 2/3 kneeling
 			uint8_t af = (t.crouch ? 2 : 0) + (t.dir > 0 ? 1 : 0);
@@ -139,30 +119,43 @@ void drawTarget(const Target& t) {
 		else {
 			Sprites::drawExternalMask(x, y, Images::PeopleSmallStreet, Images::PeopleSmallStreet_Mask, walk, walk); // 0 stand, 1 walk
 		}
+
 	}
 	else {
-		int16_t x = TX(wx) - 5, y = TY(t.y) + sink;
+
+		int16_t x = TX(wx) - 5;
+		int16_t y = TY(t.y) + sink;
 		uint8_t f = streetFrame(t);
 		Sprites::drawExternalMask(x - 1, y - 1, Images::PeopleStreet, Images::PeopleStreet_Mask, f, f);
-		if (t.headless)
+
+		if (t.headless) {
 			drawHeadGone(x + 2, y - 1, 9, 8, false, t.t); // sheet columns 3..11, rows 0..7: leaves the neck
-		if (t.state == TargetState::Aiming && (t.t & 8))
+		}
+
+		if (t.state == TargetState::Aiming && (t.t & 8)) {
 			drawGlint(x + 6, y + (t.crouch ? 15 : 9), WHITE);
+		}
+
 	}
+
 }
+
 
 // The passing car: even frames drive left, odd frames drive right, and each pair is one
 // step of the wheels turning (4 steps), advanced by the distance driven. The sheets
 // store the body once per direction plus a strip with the wheels (see png2sprites.py)
 void drawCar() {
-	if (!carDir)
-		return;
+
+	if (!car.dir) return;
 
 	bool big = zoom > 1;
-	uint8_t right = carDir > 0, f = (((right ? carX4 : -carX4) >> Constants::CarWheelShift) & 3) * 2 + right; // frames play in sheet order either way
-	int16_t wx = (carX4 >> 2) - Constants::CarWidth / 2;
+	uint8_t right = car.dir > 0;
+	uint8_t f = (((right ? car.x4 : -car.x4) >> Constants::CarWheelShift) & 3) * 2 + right; // frames play in sheet order either way
+	int16_t wx = (car.x4 >> 2) - Constants::CarWidth / 2;
 	// sheets have a 1px outline border; the car is drawn one more pixel up (-2, not -1)
-	int16_t x = TX(wx) - 1, y = TY(Constants::StreetY - Constants::CarHeight) - 2;
+	int16_t x = TX(wx) - 1;
+	int16_t y = TY(Constants::StreetY - Constants::CarHeight) - 2;
+
 	if (big) {
 		Sprites::drawExternalMask(x, y, Images::CarBig, Images::CarBig_Mask, right, right);
 		Sprites::drawExternalMask(x + Images::CarBigAnimX, y + Images::CarBigAnimY, Images::CarBigAnim, Images::CarBigAnim_Mask, f, f);
@@ -171,61 +164,90 @@ void drawCar() {
 		Sprites::drawExternalMask(x, y, Images::CarSmall, Images::CarSmall_Mask, right, right);
 		Sprites::drawExternalMask(x + Images::CarSmallAnimX, y + Images::CarSmallAnimY, Images::CarSmallAnim, Images::CarSmallAnim_Mask, f, f);
 	}
+
 }
 
 // A missed enemy shot: a tracer streaks from the shooter towards you, then cracks the
 // screen with the bullet hole (spreading over its three frames) until it flickers out
 void drawMiss() {
-	if (!missT)
-		return;
-	uint8_t e = Constants::MissShotFrames - missT; // frames since the shot
+
+	if (!missTimer) return;
+
+	uint8_t e = Constants::MissShotFrames - missTimer; // frames since the shot
+
 	if (e < Constants::MissTracerFrames) {
+
 		// muzzle flash, then a trail 48 steps long from the muzzle to the hole: the head
 		// moves 8 steps a frame and is drawn thicker than the tail behind it
-		int16_t sx = TX(missFromX), sy = TY(missFromY);
-		if (e < 2)
+		int16_t sx = TX(missFrom.x);
+		int16_t sy = TY(missFrom.y);
+		
+		if (e < 2) {
 			drawGlint(sx, sy, WHITE);
+		}
+		
 		uint8_t head = (e + 1) * 8;
+		
 		for (uint8_t k = head > 24 ? head - 24 : 0; k <= head; k++) {
-			int16_t x = sx + (missX - sx) * k / 48, y = sy + (missY - sy) * k / 48;
+
+			int16_t x = sx + (miss.x - sx) * k / 48;
+			int16_t y = sy + (miss.y - sy) * k / 48;
 			arduboy.drawPixel(x, y, WHITE);
+
 			if (k + 6 > head) { // the bullet itself
 				arduboy.drawPixel(x + 1, y, WHITE);
 				arduboy.drawPixel(x, y + 1, WHITE);
 				arduboy.drawPixel(x + 1, y + 1, WHITE);
 			}
+
 		}
+
 		return;
+	
 	}
-	if (missT < 24 && (missT & 2))
-		return; // flickering out
+	
+	if (missTimer < 24 && (missTimer & 2)) return; // flickering out
+
 	e -= Constants::MissTracerFrames;
-	patFill(missX - 3, missY - 3, 6, 6, FillPattern::SolidBlack); // the hole itself
-	Sprites::drawSelfMasked(missX - 15, missY - 15, Images::BulletHole, e < 2 ? e : 2);
+	patFill(miss.x - 3, miss.y - 3, 6, 6, FillPattern::SolidBlack); // the hole itself
+	Sprites::drawSelfMasked(miss.x - 15, miss.y - 15, Images::BulletHole, e < 2 ? e : 2);
+
 }
 
 // Prone sniper: frame 0 faces left, 1 faces right
 void drawRoofSniper(const Target& t) {
-	if (t.state == TargetState::Dead && (t.t & 2))
-		return; // hit: flickers out
+
+	if (t.state == TargetState::Dead && (t.t & 2)) return; // hit: flickers out
+
 	bool aiming = t.state == TargetState::Aiming && (t.t & 8);
-	if (zoom == 1 && aiming)
-		return; // blinking = danger
+
+	if (zoom == 1 && aiming) return; // blinking = danger
+	
 	uint8_t f = t.faceR;
+
 	// sheets have a 1px outline border; drawn 1px high so the bottom edge sits in the
 	// black strip above the roof ledge rather than cutting into the ledge line
-	int16_t x = TX(t.x4 >> 2) - 1, y = TY(t.y) - 2;
+	int16_t x = TX(t.x4 >> 2) - 1;
+	int16_t y = TY(t.y) - 2;
 	bool big = zoom > 1;
+
 	Sprites::drawExternalMask(x, y, big ? Images::PeopleRoof : Images::PeopleSmallRoof, big ? Images::PeopleRoof_Mask : Images::PeopleSmallRoof_Mask, f, f);
-	if (big && t.headless)
+	
+	if (big && t.headless) {
 		drawHeadGone(x + (f ? 9 : 12), y, 5, 4, false, t.t); // sheet columns 12..16 (mirrored facing right), rows 0..3
-	if (big && aiming)
+	}
+
+	if (big && aiming) {
 		drawGlint(t.faceR ? x + 24 : x + 1, y + 4, WHITE); // muzzle
+	}
+
 }
 
 void drawCloud(int16_t cx, int16_t cy) {
+
 	// dim whatever is behind (moon, stars), then add a faint texture
 	for (uint8_t pass = 0; pass < 2; pass++) {
+
 		FillPattern pat = pass ? FillPattern::Dither12Percent : FillPattern::Dither50Percent;
 		FillOperation op = pass ? FillOperation::Lighten : FillOperation::Darken;
 		wFill(cx + 7, cy, 6, 1, pat, op);
@@ -233,7 +255,9 @@ void drawCloud(int16_t cx, int16_t cy) {
 		wFill(cx, cy + 2, 22, 1, pat, op);
 		wFill(cx + 2, cy + 3, 17, 1, pat, op);
 		wFill(cx + 8, cy + 4, 8, 1, pat, op);
+
 	}
+
 }
 
 // Dithered disc, OR'd on (soft glow)
@@ -248,7 +272,8 @@ void glowDisc(int16_t cx, int16_t cy, uint8_t r, FillPattern pat) {
 
 void drawLamp(uint8_t lx, bool on) {
 	bool big = zoom > 1;
-	int16_t x0 = TX(lx - 1), y0 = TY(Constants::StreetY - 14);
+	int16_t x0 = TX(lx - 1);
+	int16_t y0 = TY(Constants::StreetY - 14);
 	int16_t cx = x0 + (big ? 11 : 4); // lens centre
 	int16_t lensY = y0 + (big ? 7 : 3);
 	int16_t groundY = TY(Constants::StreetY);
@@ -260,7 +285,8 @@ void drawLamp(uint8_t lx, bool on) {
 		glowDisc(cx, lensY, 3 * zoom, FillPattern::Dither12Percent);
 		glowDisc(cx, lensY, zoom + 1, FillPattern::Dither25Percent);
 		// cone of light: brighter near the lamp, fading toward the street
-		int16_t top = lensY + 1, len = groundY - top;
+		int16_t top = lensY + 1;
+		int16_t len = groundY - top;
 		for (int16_t y = max(top, 0); y < min(groundY, (int16_t)Constants::HudTop); y++) {
 			int16_t d = y - top;
 			int16_t hw2 = zoom + d / 2;
@@ -292,206 +318,294 @@ void drawBuildingSide(int16_t x, int16_t y, const uint8_t* img, const uint8_t* m
 
 // Night sky: stars, moon and drifting clouds
 void drawSky() {
+
 	uint16_t fc = arduboy.frameCount;
 	uint8_t half = zoom / 2;
 
 	// stars, a few twinkling
 	for (uint8_t i = 0; i < Constants::StarCount; i++) {
+
 		if ((((fc >> 3) + i * 7) % 29) == 0)
 			continue;
-		int16_t sx = TX(starX[i]) + half, sy = TY(starY[i]) + half;
+		int16_t sx = TX(stars[i].x) + half;
+		int16_t sy = TY(stars[i].y) + half;
 		arduboy.drawPixel(sx, sy, WHITE);
+
 		if (zoom > 1 && (i & 3) == 0) { // brighter stars get a sparkle in the scope
 			arduboy.drawPixel(sx - 1, sy, WHITE);
 			arduboy.drawPixel(sx + 1, sy, WHITE);
 			arduboy.drawPixel(sx, sy - 1, WHITE);
 			arduboy.drawPixel(sx, sy + 1, WHITE);
 		}
+
 	}
 
 	// drifting clouds: drawn before the moon, so they always pass behind it
 	for (uint8_t c = 0; c < 2; c++) {
+
 		int16_t cx = (int16_t)((cloudX[c] + (fc >> 5) * (c + 1)) % 200) - 40;
 		drawCloud(cx, c ? 15 : 5);
+
 	}
 
 	// moon: gibbous with a shaded limb and craters, centred on world (112, 7).
 	// The small sheet is 13x13 from (106, 1); the big one is 33x33 from (107, 2) at 3x zoom.
-	if (zoom > 1)
+	if (zoom > 1) {
 		Sprites::drawExternalMask(TX(107), TY(2), Images::MoonBig, Images::MoonBig_Mask, 0, 0);
-	else
+	}
+	else {
 		Sprites::drawExternalMask(TX(106), TY(1), Images::MoonSmall, Images::MoonSmall_Mask, 0, 0);
+	}
+
 }
 
 void drawScene() {
+
 	uint16_t fc = arduboy.frameCount;
 	drawSky();
 
 	// distant skyline (dim)
-	for (uint8_t i = 0; i < nback; i++) {
-		Building& b = back[i];
+	for (uint8_t i = 0; i < numberOfBackgroundBuildings; i++) {
+		Building& b = backgroundBuildings[i];
 		wFill(b.x, b.top, b.w, Constants::StreetY - b.top, FillPattern::Dither12Percent);
 		wFill(b.x, b.top, b.w, 1, FillPattern::Dither50Percent);
 	}
 
 	// front buildings
-	for (uint8_t i = 0; i < nb; i++) {
-		Building& b = blds[i];
+	for (uint8_t i = 0; i < numberOfBuildings; i++) {
+
 		// wall, roof ledge, roof edge and the black strip above the ledge...
-		int16_t lx = TX(b.x - 1), lw = (b.w + 2) * zoom;
+		Building& b = buildings[i];
+		int16_t lx = TX(b.x - 1);
+		int16_t lw = (b.w + 2) * zoom;
 		wFill(b.x, b.top, b.w, Constants::StreetY - b.top, FillPattern::SolidBlack);
 		patFill(lx - 1, TY(b.top - 1) - 1, lw + 2, 1, FillPattern::SolidBlack);
 		wFill(b.x - 1, b.top - 1, b.w + 2, 1, zoom > 1 ? FillPattern::Dither50Percent : FillPattern::SolidWhite);
 		hlineW(lx, TY(b.top - 1), lw);
 		hlineW(TX(b.x), TY(b.top), b.w * zoom);
+
 		// ...then the two sides (edge and black surround) from the edge sprites
 		if (zoom > 1) {
+
 			drawBuildingSide(lx - 1, TY(b.top - 1) - 1, Images::BuildingLeftBig, Images::BuildingLeftBig_Mask);
 			drawBuildingSide(TX(b.x + b.w) - 6, TY(b.top - 1) - 1, Images::BuildingRightBig, Images::BuildingRightBig_Mask);
+		
 		}
 		else {
+		
 			drawBuildingSide(TX(b.x - 2), TY(b.top - 2), Images::BuildingLeftSmall, Images::BuildingLeftSmall_Mask);
 			drawBuildingSide(TX(b.x + b.w - 2), TY(b.top - 2), Images::BuildingRightSmall, Images::BuildingRightSmall_Mask);
+		
 		}
 
 		bool big = zoom > 1;
+
 		switch (b.w % 3) {
-		case 0: { // antenna with blinking beacon (frame 0 on, 1 off); sheets have a 1px outline border
-			uint8_t ax = b.x + b.w / 2, f = (fc & 32) ? 0 : 1;
-			Sprites::drawExternalMask(TX(ax) - 1 - big, TY(b.top - 8) - 1 + big, big ? Images::AntennaBig : Images::AntennaSmall, big ? Images::AntennaBig_Mask : Images::AntennaSmall_Mask, f, f);
-			break;
+
+			case 0: 
+				{ // antenna with blinking beacon (frame 0 on, 1 off); sheets have a 1px outline border
+				uint8_t ax = b.x + b.w / 2;
+				uint8_t f = (fc & 32) ? 0 : 1;
+				Sprites::drawExternalMask(TX(ax) - 1 - big, TY(b.top - 8) - 1 + big, big ? Images::AntennaBig : Images::AntennaSmall, big ? Images::AntennaBig_Mask : Images::AntennaSmall_Mask, f, f);
+				
+				}
+				break;
+
+			case 1: // water tower
+				// sheets have a 1px outline border, hence the -1
+				Sprites::drawExternalMask(TX(b.x + 3) - 1, TY(b.top - 9) - 1, big ? Images::WaterTowerBig : Images::WaterTowerSmall, big ? Images::WaterTowerBig_Mask : Images::WaterTowerSmall_Mask, 0, 0);
+				break;
+
+			default: // rooftop vent box
+				Sprites::drawExternalMask(TX(b.x + b.w - 8), TY(b.top - 3), big ? Images::VentBig : Images::VentSmall, big ? Images::VentBig_Mask : Images::VentSmall_Mask, 0, 0);
+				break;
+
 		}
-		case 1: // water tower
-			// sheets have a 1px outline border, hence the -1
-			Sprites::drawExternalMask(TX(b.x + 3) - 1, TY(b.top - 9) - 1, big ? Images::WaterTowerBig : Images::WaterTowerSmall, big ? Images::WaterTowerBig_Mask : Images::WaterTowerSmall_Mask, 0, 0);
-			break;
-		default: // rooftop vent box
-			Sprites::drawExternalMask(TX(b.x + b.w - 8), TY(b.top - 3), big ? Images::VentBig : Images::VentSmall, big ? Images::VentBig_Mask : Images::VentSmall_Mask, 0, 0);
-			break;
-		}
+
 	}
 
 	// rooftop snipers, lying on the ledge
-	for (uint8_t i = 0; i < Constants::MaxTargets; i++)
-		if (tg[i].kind != TargetKind::None && onRoof(tg[i]))
-			drawRoofSniper(tg[i]);
+	for (uint8_t i = 0; i < Constants::MaxTargets; i++) {
+		
+		if (targets[i].kind != TargetKind::None && onRoof(targets[i])) {
+			drawRoofSniper(targets[i]);
+		}
+
+	}
 
 	// windows: one pre-drawn frame each (empty / lit / blind / occupied / slumped).
 	// The big frames stop above the bottom of the frame under the sill, the same in
 	// every frame, so that is drawn here: sides and bottom edge, black inside.
 	for (uint8_t i = 0; i < nwin; i++) {
+
 		const Target* occ;
 		uint8_t f = windowFrame(i, &occ);
-		int16_t x = TX(winX[i] - 1), y = TY(winY[i]);
+		int16_t x = TX(windows[i].x - 1);
+		int16_t y = TY(windows[i].y);
 		Sprites::drawOverwrite(x, y, zoom > 1 ? Images::WindowBig : Images::WindowSmall, f);
+
 		if (zoom > 1) {
+
 			patFill(x + 3, y + 24, 21, 3, FillPattern::SolidWhite);
 			patFill(x + 4, y + 24, 19, 2, FillPattern::SolidBlack);
+
 		}
-		if (zoom > 1 && occ && occ->state == TargetState::Dead && occ->headless && occ->t < Constants::HeadshotFrames)
-			drawHeadGone(x + 9, y + 3, 9, 7, winState[i] == WindowState::Lit, occ->t); // sheet columns 9..17, rows 3..9: leaves the neck
-		if (zoom > 1 && occ && occ->state == TargetState::Aiming && (occ->t & 8))
-			drawGlint(x + 13, y + 12, winState[i] == WindowState::Lit ? BLACK : WHITE);
+
+		if (zoom > 1 && occ && occ->state == TargetState::Dead && occ->headless && occ->t < Constants::HeadshotFrames) {
+			drawHeadGone(x + 9, y + 3, 9, 7, windowsState[i] == WindowState::Lit, occ->t); // sheet columns 9..17, rows 3..9: leaves the neck
+		}
+
+		if (zoom > 1 && occ && occ->state == TargetState::Aiming && (occ->t & 8)) {
+			drawGlint(x + 13, y + 12, windowsState[i] == WindowState::Lit ? BLACK : WHITE);
+		}
+
 	}
 
 	// street
-	int16_t gx0 = max(0, TX(0)), gx1 = min(128, TX(128));
+	int16_t gx0 = max(0, TX(0));
+	int16_t gx1 = min(128, TX(128));
 	hlineW(gx0, TY(Constants::StreetY), gx1 - gx0);
 
 	// street lamps
-	for (uint8_t i = 0; i < Constants::StreetLampCount; i++)
+	for (uint8_t i = 0; i < Constants::StreetLampCount; i++) {
 		drawLamp(pgm_read_byte(&Constants::StreetLampX[i]), lampOn & (1 << i));
+	}
 
 	// bullet holes in walls
-	for (uint8_t i = 0; i < nhole; i++) {
-		int16_t x = ZX(holes[i].x), y = ZY(holes[i].y);
-		if (zoom == 1)
+	for (uint8_t i = 0; i < bulletHoles.numberOfHoles; i++) {
+	
+		int16_t x = ZX(bulletHoles.holes[i].x);
+		int16_t y = ZY(bulletHoles.holes[i].y);
+	
+		if (zoom == 1) {
 			arduboy.drawPixel(x, y, WHITE);
+		}
 		else {
+
 			arduboy.drawPixel(x - 1, y - 1, WHITE);
 			arduboy.drawPixel(x + 1, y - 1, WHITE);
 			arduboy.drawPixel(x - 1, y + 1, WHITE);
 			arduboy.drawPixel(x + 1, y + 1, WHITE);
 			arduboy.drawPixel(x, y, BLACK);
+
 		}
+
 	}
 
-	for (uint8_t i = 0; i < Constants::MaxTargets; i++)
-		if (tg[i].kind != TargetKind::None && tg[i].win == 255)
-			drawTarget(tg[i]);
+	for (uint8_t i = 0; i < Constants::MaxTargets; i++) {
+
+		if (targets[i].kind != TargetKind::None && targets[i].win == 255) {
+			drawTarget(targets[i]);
+		}
+
+	}
+
 	drawCar(); // in front of the people on the street
 
 	// re-cover what street sprites drew past: the street line and below it
 	int16_t gy = TY(Constants::StreetY);
-	if (gy + 1 < Constants::HudTop)
+	if (gy + 1 < Constants::HudTop) {
 		patFill(0, gy + 1, 128, Constants::HudTop - gy - 1, FillPattern::SolidBlack);
+	}
 	hlineW(gx0, gy, gx1 - gx0);
 
 	// debris / dust. In the scope each bit gets a black border, like the sprites, so it
 	// shows against lit windows too: all the borders first, then all the white, so one
 	// particle's border can't cut into another
 	for (uint8_t pass = zoom > 1 ? 0 : 1; pass < 2; pass++) {
+
 		for (uint8_t i = 0; i < Constants::MaxParticles; i++) {
-			if (!parts[i].t)
-				continue;
-			int16_t x = ZX(parts[i].x >> 2), y = ZY(parts[i].y >> 2);
-			uint8_t w = (zoom > 1 && parts[i].t > 12) ? 2 : 1; // fresh bits are bigger
-			if (pass == 0)
+
+			if (!particles[i].t) continue;
+
+			int16_t x = ZX(particles[i].position.x >> 2);
+			int16_t y = ZY(particles[i].position.y >> 2);
+			uint8_t w = (zoom > 1 && particles[i].t > 12) ? 2 : 1; // fresh bits are bigger
+
+			if (pass == 0) {
 				patFill(x - 1, y - 1, w + 2, 3, FillPattern::SolidBlack);
-			else
+			}
+			else {
 				patFill(x, y, w, 1, FillPattern::SolidWhite);
+			}
+
 		}
+
 	}
+
 }
 
 // Bits of an 8-row page covered by rows y0..y1 (inclusive)
 uint8_t rowMask(uint8_t page, int16_t y0, int16_t y1) {
-	int16_t lo = y0 - page * 8, hi = y1 - page * 8;
-	if (hi < 0 || lo > 7 || hi < lo)
-		return 0;
-	if (lo < 0)
-		lo = 0;
-	if (hi > 7)
-		hi = 7;
+
+	int16_t lo = y0 - page * 8;
+	int16_t hi = y1 - page * 8;
+
+	if (hi < 0 || lo > 7 || hi < lo)	return 0;
+	if (lo < 0)							lo = 0;
+	if (hi > 7)							hi = 7;
+
 	return (0xFF << lo) & (0xFF >> (7 - hi));
+
 }
 
 // Rows [ScopeCentreY - h(d), ScopeCentreY - h(d+1) - 1] form the circle's edge in column offset d
 // (and mirrored below). h(d+1) is -1 just past the edge so the outermost column is solid.
 int8_t chord(const uint8_t* t, uint8_t r, uint8_t d) {
+
 	return d > r ? -1 : pgm_read_byte(&t[d]);
+
 }
 
 void drawScopeOverlay() {
+
 	// One pass per column, a byte (8 rows) at a time: black outside the lens,
 	// a dithered vignette inside its edge, then the lens ring and the tube rim.
 	uint8_t* buf = arduboy.getBuffer();
+
 	for (uint8_t x = 0; x < WIDTH; x++) {
+
 		uint8_t d = x > Constants::ScopeCentreX ? x - Constants::ScopeCentreX : Constants::ScopeCentreX - x;
-		int8_t lens = chord(Constants::ScopeLensHalfWidth, Constants::ScopeRadius, d), rim = chord(Constants::ScopeRimHalfWidth, Constants::ScopeRadius + 3, d);
-		int8_t lensIn = chord(Constants::ScopeLensHalfWidth, Constants::ScopeRadius, d + 1), rimIn = chord(Constants::ScopeRimHalfWidth, Constants::ScopeRadius + 3, d + 1);
+		int8_t lens = chord(Constants::ScopeLensHalfWidth, Constants::ScopeRadius, d);
+		int8_t rim = chord(Constants::ScopeRimHalfWidth, Constants::ScopeRadius + 3, d);
+		int8_t lensIn = chord(Constants::ScopeLensHalfWidth, Constants::ScopeRadius, d + 1);
+		int8_t rimIn = chord(Constants::ScopeRimHalfWidth, Constants::ScopeRadius + 3, d + 1);
 		uint8_t pat = (x & 1) ? 0xAA : 0x55;
 		bool edgeCol = d > Constants::ScopeRadius - 3;
+	
 		for (uint8_t page = 0; page < 8; page++) {
+
 			uint8_t* p = buf + page * WIDTH + x;
 			uint8_t v = 0;
+		
 			if (lens >= 0) {
+		
 				uint8_t in = rowMask(page, Constants::ScopeCentreY - lens, Constants::ScopeCentreY + lens);
 				uint8_t band = edgeCol ? in : (rowMask(page, Constants::ScopeCentreY - lens, Constants::ScopeCentreY - lens + 2) | rowMask(page, Constants::ScopeCentreY + lens - 2, Constants::ScopeCentreY + lens));
 				v = *p & in & (~band | pat);
 				v |= rowMask(page, Constants::ScopeCentreY - lens, Constants::ScopeCentreY - lensIn - 1) | rowMask(page, Constants::ScopeCentreY + lensIn + 1, Constants::ScopeCentreY + lens);
+		
 			}
-			if (rim >= 0)
+
+			if (rim >= 0) {
 				v |= rowMask(page, Constants::ScopeCentreY - rim, Constants::ScopeCentreY - rimIn - 1) | rowMask(page, Constants::ScopeCentreY + rimIn + 1, Constants::ScopeCentreY + rim);
+			}
+
 			*p = v;
+
 		}
+
 	}
 
 	// lens glare
-	for (uint8_t i = 0; i < sizeof(Constants::LensGlareOffsets) / 2; i++)
+	for (uint8_t i = 0; i < sizeof(Constants::LensGlareOffsets) / 2; i++) {
+
 		arduboy.drawPixel(Constants::ScopeCentreX + (int8_t)pgm_read_byte(&Constants::LensGlareOffsets[i][0]), Constants::ScopeCentreY + (int8_t)pgm_read_byte(&Constants::LensGlareOffsets[i][1]), WHITE);
 
+	}
+
 	// reticle: thick outer posts, thin inner lines, open centre
+
 	patFill(Constants::ScopeCentreX - Constants::ScopeRadius, Constants::ScopeCentreY - 1, Constants::ScopeRadius - 14, 3, FillPattern::SolidWhite);
 	patFill(Constants::ScopeCentreX + 15, Constants::ScopeCentreY - 1, Constants::ScopeRadius - 14, 3, FillPattern::SolidWhite);
 	patFill(Constants::ScopeCentreX - 1, Constants::ScopeCentreY + 15, 3, Constants::ScopeRadius - 14, FillPattern::SolidWhite);
@@ -500,75 +614,102 @@ void drawScopeOverlay() {
 	vlineW(Constants::ScopeCentreX, Constants::ScopeCentreY - Constants::ScopeRadius, Constants::ScopeRadius - 3);
 	vlineW(Constants::ScopeCentreX, Constants::ScopeCentreY + 4, 11);
 	arduboy.drawPixel(Constants::ScopeCentreX, Constants::ScopeCentreY, WHITE);
+
 	for (int8_t k = 6; k <= 12; k += 6) { // mil dots
 		arduboy.drawPixel(Constants::ScopeCentreX - k, Constants::ScopeCentreY + 2, WHITE);
 		arduboy.drawPixel(Constants::ScopeCentreX + k, Constants::ScopeCentreY + 2, WHITE);
 		arduboy.drawPixel(Constants::ScopeCentreX - 2, Constants::ScopeCentreY + k, WHITE);
 	}
+
 }
 
 void drawCrosshair() {
-	int16_t x = aimX / Constants::ScopeZoom + shX, y = aimY / Constants::ScopeZoom + shY;
+
+	int16_t x = player.aim.x / Constants::ScopeZoom + shake.x;
+	int16_t y = player.aim.y / Constants::ScopeZoom + shake.y;
 	Sprites::drawExternalMask(x - 6, y - 6, Images::Crosshair, Images::Crosshair_Mask, 0, 0); // includes a black halo
+
 }
 
 uint8_t numDigits(uint16_t n) {
+
 	uint8_t d = 1;
+
 	while (n >= 10) {
 		n /= 10;
 		d++;
 	}
+
 	return d;
+
 }
 
 // Text is always Font3x5: 3x5 glyphs on a 4px pitch, drawn one row below the cursor
 uint8_t textWidth(const __FlashStringHelper* s) {
+
 	return strlen_P((PGM_P)s) * 4 - 1;
+
 }
 
 void centerText(const __FlashStringHelper* s, int16_t y) {
+
 	font3x5.setCursor(64 - textWidth(s) / 2, y);
 	font3x5.print(s);
+
 }
 
 // Prints n so that its last digit ends at column right - 1. Digits are drawn
 // right to left straight from n (cheaper than Print's number formatting).
 void printRight(uint16_t n, int16_t right, int16_t y) {
+
 	int16_t x = right - 3;
+
 	do {
 		font3x5.printChar('0' + n % 10, x, y);
 		x -= 4;
 		n /= 10;
 	} while (n);
+
 }
 
 void printLeft(uint16_t n, int16_t x, int16_t y) {
+
 	printRight(n, x + numDigits(n) * 4 - 1, y);
+
 }
 
 // A panel row: label on the left, number right-aligned
 void panelRow(const __FlashStringHelper* label, uint16_t n, int16_t x, int16_t right, int16_t y) {
+
 	font3x5.setCursor(x, y);
 	font3x5.print(label);
 	printRight(n, right, y);
+
 }
 
 void drawHUD() {
+
 	patFill(0, Constants::HudTop, 128, HEIGHT - Constants::HudTop, FillPattern::SolidBlack);
 	const uint8_t y = Constants::HudTop + 1; // icons occupy rows 59..63; Font3x5 draws one row below its cursor
 
-	for (uint8_t i = 0; i < 3; i++)
-		Sprites::drawOverwrite(i * 6, y, Images::HudHeart, i < hearts ? 0 : 1);
+	for (uint8_t i = 0; i < Constants::MaxHearts; i++) {
+		Sprites::drawOverwrite(i * 6, y, Images::HudHeart, i < player.hearts ? 0 : 1);
+	}
 
-	if (reloadT) {
-		if (reloadT & 8) {
+	if (player.reloadTimer) {
+
+		if (player.reloadTimer & 8) {
 			font3x5.setCursor(20, Constants::HudTop);
 			font3x5.print(F("RLD"));
 		}
+
 	}
 	else {
-		for (uint8_t i = 0; i < Constants::MagazineSize; i++)
-			Sprites::drawOverwrite(20 + i * 3, y, Images::HudBullet, i < ammo ? 0 : 1);
+
+		for (uint8_t i = 0; i < Constants::MagazineSize; i++) {
+			Sprites::drawOverwrite(20 + i * 3, y, Images::HudBullet, i < player.ammo ? 0 : 1);
+		}
+
 	}
 
 	// hostiles remaining
@@ -580,65 +721,74 @@ void drawHUD() {
 	Sprites::drawOverwrite(57, y, Images::HudEye, lit ? 0 : 1);
 	Sprites::drawOverwrite(68, y, Images::HudBars, lit);
 
-	printRight(score, 128, Constants::HudTop);
+	printRight(player.score, 128, Constants::HudTop);
 }
 
 void drawMsg() {
-	if (!msgT)
-		return;
-	uint8_t w = textWidth(msg);
+
+	if (!message.timer) return;
+
+	uint8_t w = textWidth(message.text);
 	int16_t x = 64 - w / 2;
-	// patFill(x - 3, 0, w + 6, 10, FillPattern::SolidBlack);
-	// rectW(x - 3, 0, w + 6, 10);
-	// patFill(x - 1, 8, w + 2, 1, FillPattern::Dither50Percent);
 	patFill(x - 4, 0, w + 8, 10, FillPattern::SolidBlack);
 	rectW(x - 3, 0, w + 6, 9);
 	font3x5.setCursor(x, 1);
-	font3x5.print(msg);
+	font3x5.print(message.text);
+
 }
 
 void drawPlay() {
-	if (shakeT) {
-		shX = rnd(-2, 3);
-		shY = rnd(-2, 3);
-		shakeT--;
+
+	if (shakeTimer) {
+		shake.x = rnd(-2, 3);
+		shake.y = rnd(-2, 3);
+		shakeTimer--;
 	}
 	else {
-		shX = 0;
-		shY = 0;
+		shake.x = 0;
+		shake.y = 0;
 	}
 
-	if (scoped) {
+	if (player.scoped) {
+
 		zoom = Constants::ScopeZoom;
-		offX = Constants::ScopeCentreX - viewX + shX;
-		offY = Constants::ScopeCentreY - viewY + shY;
+		offset.x = Constants::ScopeCentreX - player.view.x + shake.x;
+		offset.y = Constants::ScopeCentreY - player.view.y + shake.y;
 		drawScene();
 		drawScopeOverlay();
+
 	}
 	else {
+
 		zoom = 1;
-		offX = shX;
-		offY = shY;
+		offset.x = shake.x;
+		offset.y = shake.y;
 		drawScene();
 		drawCrosshair();
+
 	}
+
 	drawMiss(); // on top of everything: it hits your side of the glass
 	drawHUD();
 	drawMsg();
-	if (msgT)
-		msgT--;
+
+	message.update();
 }
 
 void drawDimmedCity() {
+
 	zoom = 1;
-	offX = offY = 0;
+	offset.x = offset.y = 0;
 	drawScene();
 	patFill(0, 0, 128, Constants::HudTop, FillPattern::Dither50Percent, FillOperation::Darken);
+
 }
 
 void drawPanel(int16_t x, int16_t y, int16_t w, int16_t h) {
+
 	patFill(x, y, w, h, FillPattern::SolidBlack);
 	rectW(x, y, w, h);
 	rectW(x + 2, y + 2, w - 4, h - 4);
 	patFill(x + 3, y + h - 4, w - 6, 1, FillPattern::Dither50Percent);
+	
 }

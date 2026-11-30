@@ -179,7 +179,8 @@ namespace Images {
 		0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x1F, 0x3F, 0x7F, 0x7F, 0x7F, 0x7F, 0x7F
 	};
 
-	constexpr uint8_t CarBigAnimX = 8, CarBigAnimY = 10;
+	constexpr uint8_t CarBigAnimX = 8;
+	constexpr uint8_t CarBigAnimY = 10;
 
 	// car_small_16x8.png: 8 frame(s) of 16x8: the first row (frames 0..1); the rest is CarSmallAnim
 	const uint8_t CarSmall[] PROGMEM = {
@@ -211,7 +212,8 @@ namespace Images {
 		0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07
 	};
 
-	constexpr uint8_t CarSmallAnimX = 4, CarSmallAnimY = 5;
+	constexpr uint8_t CarSmallAnimX = 4;
+	constexpr uint8_t CarSmallAnimY = 5;
 
 	// crosshair_13x16.png: 1 frame(s) of 13x16
 	const uint8_t Crosshair[] PROGMEM = {

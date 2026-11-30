@@ -134,7 +134,7 @@ def convert(path, fname):
 	ax0, ay0, aw, ah = anim
 	text, size = sheet(name, range(cols), (0, 0, w, ph), desc + ": the first row (frames 0..%d); the rest is %sAnim" % (cols - 1, name))
 	t2, s2 = sheet(name + "Anim", range(frames), anim, "%s: the part that changes, %dx%d at (%d, %d), all %d frames" % (fname, aw, ah, ax0, ay0, frames))
-	text += t2 + "\tconstexpr uint8_t %sAnimX = %d, %sAnimY = %d;\n\n" % (name, ax0, name, ay0)
+	text += t2 + "\tconstexpr uint8_t %sAnimX = %d;\n\tconstexpr uint8_t %sAnimY = %d;\n\n" % (name, ax0, name, ay0)
 	return text, size + s2
 
 

@@ -72,7 +72,8 @@ namespace Constants {
 	constexpr uint8_t MaxParticles = 14;
 	constexpr uint8_t MaxBulletHoles = 8;
 	constexpr uint8_t StarCount = 18;
-	constexpr uint8_t MoonX = 112, MoonY = 7; // centre of the moon, world pixels (it is about 13 across)
+	constexpr uint8_t MoonX = 112; // centre of the moon, world pixels (it is about 13 across)
+	constexpr uint8_t MoonY = 7;
 	constexpr uint8_t MoonStarGap = 10;       // stars stay at least this far from the moon's centre: its radius plus ~3
 	constexpr uint8_t StreetLampCount = 3;
 
@@ -100,6 +101,7 @@ namespace Constants {
 	constexpr uint8_t AimFrictionMinSpeed = 4;   // ...but at least this (1/8 zoom units per frame), so you can still move off them
 	constexpr uint8_t HostileAimFrames = 75;     // frames a hostile aims before firing
 	constexpr uint8_t MagazineSize = 5;
+	constexpr uint8_t MaxHearts = 3;              // lives: you start with this many, and clearing an area gives one back
 	constexpr uint8_t TargetHitWidth = 13; // hit box of a person, in scope pixels
 	constexpr uint8_t TargetHitHeight = 21;
 
@@ -114,7 +116,7 @@ namespace Constants {
 	constexpr uint8_t HeadshotFrames = 16;     // a headless body in a window stays standing this long, then drops below the sill
 	constexpr uint8_t HeadshotPuffFrames = 4;  // first frames of a headshot: a dithered puff where the head was
 
-	constexpr uint8_t RoofTargetBase = 200; // Target.win: window index, 255 = in the street, RoofTargetBase + n = lying on the roof of blds[n]
+	constexpr uint8_t RoofTargetBase = 200; // Target.win: window index, 255 = in the street, RoofTargetBase + n = lying on the roof of buildings[n]
 	constexpr uint8_t RoofSniperWidth = 8;  // prone sniper: 8 x 3 world pixels, resting on the roof ledge
 	constexpr uint8_t RoofSniperHeight = 3;
 
